@@ -2,7 +2,7 @@
 
 Practise placing orders with simulated money against real prices.
 
-*Applies to version 0.1. Last reviewed 1 January 2027.*
+*Applies to version 0.2. Last reviewed 1 January 2027.*
 
 ## Who this is for
 
@@ -22,7 +22,7 @@ Create a paper account with between 100 and 1,000,000 simulated dollars.
 
 ![Paper trading page with account figures, an order form, one position and a list of orders](../visual-guides/trading/paper-trading.jpg)
 
-*A filled order, an order waiting for its price, and an order refused by the risk engine. Captured from version 0.1 running with live Coinbase Exchange prices and a test account.*
+*A filled order, an order waiting for its price, and an order refused by the risk engine. Captured from version 0.2 running with live Coinbase Exchange prices and a test account.*
 
 ## Controls
 
@@ -44,6 +44,7 @@ Buys fill at the ask price plus 0.02% slippage and sells at the bid less 0.02%, 
 | The latest price is … seconds old | The price is older than your limit allows. Try again shortly. |
 | Not enough available cash | Cash must cover the order, its fee and your open buy orders. |
 | You cannot sell more than you hold | Short selling is not supported. |
+| A running bot controls this account | Pause or stop the bot before you trade here. |
 | The emergency kill switch is on | See the risk limits guide. |
 
 ## Troubleshooting
@@ -65,3 +66,4 @@ Each organization sees only its own accounts. Every order is written to the audi
 - [Risk limits](risk-limits.md)
 - [Markets](markets.md)
 - [Backtests](backtests.md)
+- [Bots](bots.md)

@@ -2,7 +2,7 @@
 
 A multi-tenant web app for researching crypto markets, backtesting simple strategies and paper trading behind an independent risk engine.
 
-**Status: version 0.1, early development.** It uses real market prices and simulated money. It cannot place real orders. There is no AI or machine learning in it yet. See the [roadmap](docs/roadmap.md) for what is built and what is not.
+**Status: version 0.2, early development.** It uses real market prices and simulated money. It cannot place real orders. There is no AI or machine learning in it yet. See the [roadmap](docs/roadmap.md) for what is built and what is not.
 
 ## What works today
 
@@ -11,6 +11,8 @@ A multi-tenant web app for researching crypto markets, backtesting simple strate
 - SMA, EMA, RSI and ATR indicators
 - Backtests of two configurable strategies, with costs and a separate out-of-sample part
 - Paper market and limit orders, positions and account value
+- Saved strategies with fixed versions
+- Paper-trading bots, each with its own account, limits and activity log
 - Eight risk limits and a kill switch that every order must pass
 - An append-only audit log, in-app guides, dark and light themes
 
