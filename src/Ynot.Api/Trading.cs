@@ -81,18 +81,19 @@ public sealed class TradingService(Db db, IMarketData market, MarketOptions opti
         if (r.StartingCash is < 100 or > 1_000_000 || decimal.Round(r.StartingCash, 2) != r.StartingCash)
             throw ApiError.Invalid("Starting cash must be between 100 and 1,000,000 with at most two decimals.");
         var id = Guid.CreateVersion7();
+        return await db.Tenant(a.OrgId, a.UserId, async c => { await InsertAccount(c, a, id, name, r.StartingCash); return id; }, ct);
+    }
+
+    internal static async Task InsertAccount(NpgsqlConnection c, Actor a, Guid id, string name, decimal startingCash)
+    {
         var p = RiskPolicy.Default;
-        return await db.Tenant(a.OrgId, a.UserId, async c =>
-        {
-            await c.ExecuteAsync("INSERT INTO paper_accounts (id, org_id, name, starting_cash, cash, peak_equity) VALUES (@id, @OrgId, @name, @StartingCash, @StartingCash, @StartingCash)",
-                new { id, a.OrgId, name, r.StartingCash });
-            await c.ExecuteAsync("""
-                INSERT INTO risk_policies (org_id, account_id, max_order_notional, max_position_notional, max_gross_exposure, max_daily_loss, max_drawdown_pct, max_open_positions, max_orders_per_minute, max_quote_age_seconds)
-                VALUES (@OrgId, @id, @MaxOrderNotional, @MaxPositionNotional, @MaxGrossExposure, @MaxDailyLoss, @MaxDrawdownPct, @MaxOpenPositions, @MaxOrdersPerMinute, @MaxQuoteAgeSeconds)
-                """, new { a.OrgId, id, p.MaxOrderNotional, p.MaxPositionNotional, p.MaxGrossExposure, p.MaxDailyLoss, p.MaxDrawdownPct, p.MaxOpenPositions, p.MaxOrdersPerMinute, p.MaxQuoteAgeSeconds });
-            await Db.Audit(c, a.OrgId, a.UserId, "paper_account.created", id.ToString(), new { name, r.StartingCash });
-            return id;
-        }, ct);
+        await c.ExecuteAsync("INSERT INTO paper_accounts (id, org_id, name, starting_cash, cash, peak_equity) VALUES (@id, @OrgId, @name, @startingCash, @startingCash, @startingCash)",
+            new { id, a.OrgId, name, startingCash });
+        await c.ExecuteAsync("""
+            INSERT INTO risk_policies (org_id, account_id, max_order_notional, max_position_notional, max_gross_exposure, max_daily_loss, max_drawdown_pct, max_open_positions, max_orders_per_minute, max_quote_age_seconds)
+            VALUES (@OrgId, @id, @MaxOrderNotional, @MaxPositionNotional, @MaxGrossExposure, @MaxDailyLoss, @MaxDrawdownPct, @MaxOpenPositions, @MaxOrdersPerMinute, @MaxQuoteAgeSeconds)
+            """, new { a.OrgId, id, p.MaxOrderNotional, p.MaxPositionNotional, p.MaxGrossExposure, p.MaxDailyLoss, p.MaxDrawdownPct, p.MaxOpenPositions, p.MaxOrdersPerMinute, p.MaxQuoteAgeSeconds });
+        await Db.Audit(c, a.OrgId, a.UserId, "paper_account.created", id.ToString(), new { name, startingCash });
     }
 
     public Task<IEnumerable<object>> ListAccounts(Actor a, CancellationToken ct) => db.Tenant(a.OrgId, a.UserId, async c =>
@@ -128,7 +129,7 @@ public sealed class TradingService(Db db, IMarketData market, MarketOptions opti
     public Task<IEnumerable<object>> ListOrders(Actor a, Guid accountId, CancellationToken ct) => db.Tenant(a.OrgId, a.UserId, async c =>
         (await c.QueryAsync<OrderRow>(OrderSelect + " WHERE o.account_id = @accountId ORDER BY o.created_at DESC LIMIT 100", new { accountId })).Select(o => o.View()), ct);
 
-    public async Task<OrderRow> PlaceOrder(Actor a, Guid accountId, OrderRequest r, CancellationToken ct)
+    public async Task<OrderRow> PlaceOrder(Actor a, Guid accountId, OrderRequest r, CancellationToken ct, Guid? botId = null)
     {
         if (r.ClientOrderId is not { Length: >= 8 and <= 64 }) throw ApiError.Invalid("clientOrderId must be 8 to 64 characters.");
         if (r.Symbol is null || !options.Symbols.Contains(r.Symbol)) throw ApiError.Invalid("Unknown instrument.");
@@ -147,22 +148,27 @@ public sealed class TradingService(Db db, IMarketData market, MarketOptions opti
             if (existing is not null)
                 return existing.Intent == intent ? existing : throw new ApiError(409, "DUPLICATE_ORDER_ID", "This order ID was already used for a different order.");
 
+            // Checked under the account lock, which pausing also takes: once a bot is paused, none of its orders can follow.
+            var owner = await c.QuerySingleOrDefaultAsync<(Guid Id, string Status)?>("SELECT id, status FROM bots WHERE account_id = @accountId", new { accountId });
+            if (botId is null && owner?.Status == "Running") throw new ApiError(409, "BOT_RUNNING", "A running bot controls this account. Pause or stop the bot before you trade here.");
+            if (botId is not null && (owner?.Id != botId || owner?.Status != "Running")) throw new ApiError(409, "BOT_NOT_RUNNING", "This bot is not running.");
+
             var quote = quotes.GetValueOrDefault(r.Symbol);
             var decision = RiskEngine.Evaluate(intent, instrument, quote, v.Policy.Policy, await Context(c, v, r.Symbol, quotes, null), Costs, now);
             var fill = decision.Approved ? PaperBroker.TryFill(intent, quote!, instrument, Costs) : null;
             var status = !decision.Approved ? "Rejected" : fill is null ? "Open" : "Filled";
             var id = Guid.CreateVersion7();
             await c.ExecuteAsync("""
-                INSERT INTO orders (id, org_id, account_id, client_order_id, symbol, side, type, quantity, limit_price, status, reasons, quote_bid, quote_ask, quote_as_of, quote_source, created_by)
-                VALUES (@id, @OrgId, @accountId, @ClientOrderId, @Symbol, @side, @type, @Quantity, @LimitPrice, @status, @reasons::jsonb, @Bid, @Ask, @AsOf, @Source, @UserId)
+                INSERT INTO orders (id, org_id, account_id, client_order_id, symbol, side, type, quantity, limit_price, status, reasons, quote_bid, quote_ask, quote_as_of, quote_source, created_by, bot_id)
+                VALUES (@id, @OrgId, @accountId, @ClientOrderId, @Symbol, @side, @type, @Quantity, @LimitPrice, @status, @reasons::jsonb, @Bid, @Ask, @AsOf, @Source, @UserId, @botId)
                 """, new
             {
                 id, a.OrgId, accountId, r.ClientOrderId, r.Symbol, side = r.Side.ToString(), type = r.Type.ToString(), r.Quantity, intent.LimitPrice, status,
-                reasons = Json.Write(decision.Violations), quote?.Bid, quote?.Ask, AsOf = quote?.AsOf.UtcDateTime, quote?.Source, a.UserId,
+                reasons = Json.Write(decision.Violations), quote?.Bid, quote?.Ask, AsOf = quote?.AsOf.UtcDateTime, quote?.Source, a.UserId, botId,
             });
             if (fill is not null) await Execute(c, a.OrgId, v, id, intent, fill, quote!);
             await Db.Audit(c, a.OrgId, a.UserId, $"order.{status.ToLowerInvariant()}", id.ToString(),
-                new { intent.Symbol, intent.Side, intent.Type, intent.Quantity, intent.LimitPrice, policyVersion = v.Policy.Version, reasons = decision.Violations.Select(x => x.Code) });
+                new { botId, intent.Symbol, intent.Side, intent.Type, intent.Quantity, intent.LimitPrice, policyVersion = v.Policy.Version, reasons = decision.Violations.Select(x => x.Code) });
             return await c.QuerySingleAsync<OrderRow>(OrderSelect + " WHERE o.id = @id", new { id });
         }, ct);
     }
@@ -207,6 +213,7 @@ public sealed class TradingService(Db db, IMarketData market, MarketOptions opti
             await c.ExecuteAsync("UPDATE risk_policies SET kill_switch = @on, version = version + 1, updated_at = now() WHERE account_id = @accountId", new { on, accountId });
             var cancelled = on ? await c.ExecuteAsync("UPDATE orders SET status = 'Cancelled', updated_at = now(), reasons = @reasons::jsonb WHERE account_id = @accountId AND status = 'Open'",
                 new { accountId, reasons = Json.Write(new[] { new RiskViolation("KILL_SWITCH", "Cancelled by the emergency kill switch.") }) }) : 0;
+            if (on) await BotService.PauseForKillSwitch(c, a.OrgId, accountId);
             await Db.Audit(c, a.OrgId, a.UserId, on ? "kill_switch.on" : "kill_switch.off", accountId.ToString(), new { cancelled });
             return 0;
         }, ct);
@@ -261,6 +268,8 @@ public sealed class TradingService(Db db, IMarketData market, MarketOptions opti
         }
         return result;
     }
+
+    internal static Task Lock(NpgsqlConnection c, Guid accountId) => LockAccount(c, accountId);
 
     static async Task<AccountRow> LockAccount(NpgsqlConnection c, Guid accountId) =>
         await c.QuerySingleOrDefaultAsync<AccountRow>("SELECT * FROM paper_accounts WHERE id = @accountId FOR UPDATE", new { accountId }) ?? throw ApiError.NotFound("Paper account");
