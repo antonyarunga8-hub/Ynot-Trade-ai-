@@ -38,7 +38,7 @@ export default function Strategies() {
           {list.data?.length === 0 && <p className="panel muted">No strategies yet. Test some settings under Backtests, then save them here.</p>}
           {list.data?.map((s) => (
             <section className="panel stack" key={s.id}>
-              <div className="row spread"><h2>{s.name}</h2>{can && <button onClick={() => { edit(s); setMessage(null); }}>Add a version</button>}</div>
+              <div className="row spread"><h2>{s.name}</h2>{can && s.versions[0].spec.kind !== "Model" && <button onClick={() => { edit(s); setMessage(null); }}>Add a version</button>}</div>
               <Table label={`Versions of ${s.name}`}><thead><tr><th>Version</th><th>Rules</th><th>Saved</th></tr></thead><tbody>{s.versions.map((v) => <tr key={v.id}><td>{v.version}</td><td>{describe(v.spec)}</td><td>{when(v.createdAt)}</td></tr>)}</tbody></Table>
             </section>))}
         </div>

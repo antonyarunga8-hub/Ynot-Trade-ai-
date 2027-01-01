@@ -121,6 +121,22 @@ test("strategies keep versions and a bot decides on live data", async ({ page })
   await expect(page.getByRole("heading", { name: "ETH trend is stopped" })).toBeVisible();
 });
 
+test("a model is trained and judged on real prices", async ({ page }) => {
+  test.setTimeout(360_000);
+  await signIn(page);
+  await page.getByRole("link", { name: "AI models" }).click();
+  await page.getByRole("button", { name: "Train and test" }).click();
+  await expect(page.getByText(/Fetching prices, training and testing/)).toBeVisible();
+  // Real prices decide whether it passes. Either verdict is correct, but it must match the checks shown.
+  const verdict = page.getByText(/^(Approved for paper trading|Not approved: it failed)/);
+  await expect(verdict).toBeVisible({ timeout: 300_000 });
+  const failed = await page.getByRole("region", { name: "Checks" }).getByRole("cell", { name: "Failed", exact: true }).count();
+  expect((await verdict.textContent())!.startsWith("Approved")).toBe(failed === 0);
+  await expect(page.getByRole("button", { name: "Save as strategy" })).toHaveCount(failed === 0 ? 1 : 0);
+  await accessible(page);
+  await snapshot(page, "ai/models.jpg");
+});
+
 test("the kill switch cancels open orders and blocks trading", async ({ page }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Risk limits" }).click();
@@ -157,7 +173,7 @@ test("team, audit and help work, in the light theme too", async ({ page }) => {
 test("pages fit a phone without sideways scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await signIn(page);
-  for (const url of ["/markets", "/trade", "/backtests", "/risk", "/strategies", "/bots", "/team", "/audit", "/help/backtests"]) {
+  for (const url of ["/markets", "/trade", "/backtests", "/risk", "/strategies", "/models", "/bots", "/team", "/audit", "/help/backtests"]) {
     await page.goto(url);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForTimeout(700);
