@@ -2,7 +2,7 @@
 
 See current prices and price history for BTC, ETH and SOL in US dollars.
 
-*Applies to version 0.1. Last reviewed 1 January 2027.*
+*Applies to version 0.2. Last reviewed 1 January 2027.*
 
 ## Who this is for
 
@@ -21,7 +21,7 @@ You need to be signed in.
 
 ![Markets page with the BTC-USD price, bid, ask, two indicators and a candlestick chart](../visual-guides/trading/markets.jpg)
 
-*Markets, showing one-hour bars. Captured from version 0.1 running with live Coinbase Exchange prices and a test account.*
+*Markets, showing one-hour bars. Captured from version 0.2 running with live Coinbase Exchange prices and a test account.*
 
 ## Controls
 

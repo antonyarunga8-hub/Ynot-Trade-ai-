@@ -4,13 +4,13 @@ Combines the phases from the three project briefs. A phase counts as done only w
 
 | Phase | Status | Built | Still to do |
 | --- | --- | --- | --- |
-| 1. Foundation | Mostly done | Audit, structure, schema, CI file, docs checks | First CI run, containers, backups |
+| 1. Foundation | Mostly done | Audit, structure, schema, CI, docs checks | Containers, backups |
 | 2. Identity and SaaS | Partly done | Sign-in, organizations, invitations, five roles, isolation | MFA, email, password reset, member management, plans |
 | 3. Market data | Partly done | Three crypto markets, history, four indicators | More providers and asset classes, news, calendar, streaming |
-| 4. Strategy lab | Partly done | Two strategies, costs, out-of-sample split | Strategy versions, walk-forward tests, stops |
+| 4. Strategy lab | Partly done | Two strategies, saved versions, costs, out-of-sample split | Walk-forward tests, stops |
 | 5. Paper trading and risk | Mostly done | Market and limit orders, accounting, limits, kill switch | Stop orders, order changes, partial fills, risk alerts |
 | 6. AI research | Not started | | Baseline models, registry, drift checks, assistant |
-| 7. Trading bots | Not started | | Bots that run saved strategies on paper accounts |
+| 7. Trading bots | Mostly done, paper only | Lifecycle, heartbeat, retries, one order per bar, activity log | Alerts, equity history, running several servers |
 | 8. Trading Academy | Not started | | Lessons, assessments, levels 0 to 7, tutor, certificates |
 | 9. CRM | Not started | | Leads, pipeline, tasks |
 | 10. CMS and marketing | Not started | | Editor, approvals, six-month calendar, agents |
@@ -22,7 +22,7 @@ Combines the phases from the three project briefs. A phase counts as done only w
 
 ## Suggested next step
 
-Save and version strategies, then run them as bots on paper accounts. That uses the risk engine and monitor already in place, and gives later AI models a safe way to act.
+Baseline AI models with honest evaluation: a model registry, walk-forward tests and comparison with simple rules. A model that passes could then act through a bot, behind the same risk engine.
 
 ## Needs the owner
 

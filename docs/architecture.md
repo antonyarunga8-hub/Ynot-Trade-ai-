@@ -8,6 +8,8 @@ flowchart LR
   Web -->|/api| API[ASP.NET Core API]
   API --> Trading[Trading service]
   Monitor[Background monitor] --> Trading
+  Bots[Bot runner] --> Trading
+  Bots --> Market
   Trading --> Risk[Risk engine]
   Risk -->|approved only| Paper[Paper broker]
   API --> Backtest[Backtest service]
@@ -33,11 +35,15 @@ flowchart LR
 
 **Orders on one account run in sequence.** The account row is locked while an order is checked and applied, so parallel orders cannot overspend. A client order ID makes retries safe.
 
-**The database isolates tenants.** The API connects as a role that does not own the tables. Row-level security returns nothing until a transaction names its organization. Three narrow functions are the only cross-tenant reads. Two list work for the monitor and one looks up an invitation by its hash.
+**The database isolates tenants.** The API connects as a role that does not own the tables. Row-level security returns nothing until a transaction names its organization. Four narrow functions are the only cross-tenant reads. Three list work for the background services and one looks up an invitation by its hash.
 
-**History is append-only.** The API role may insert into the audit log, executions and backtests, but has no right to update or delete them.
+**History is append-only.** The API role may insert into the audit log, executions, backtests, strategy versions and bot events, but has no right to update or delete them.
 
 **Money uses decimals.** Amounts are `decimal` in C# and `numeric(38,18)` in PostgreSQL. Only the Sharpe and Sortino ratios use floating point. The browser receives JSON numbers for display and does no accounting.
+
+**Bots are ordinary customers of the trading service.** Each owns one paper account. The runner makes one decision per closed bar, and its order ID is fixed by bot, bar and side, so a crash or restart cannot repeat an order. Pausing takes the same account lock as ordering, so no order can follow a pause. A bot acts with the current rights of whoever started it. All state is in the database.
+
+**Strategy versions never change.** The API role can add versions but not edit them.
 
 **Backtests avoid hindsight.** A signal from one bar's close trades at the next bar's open. Each run stores its settings, results and a fingerprint of the prices.
 

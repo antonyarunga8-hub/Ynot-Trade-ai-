@@ -39,7 +39,7 @@ function Limits({ id }: { id: string }) {
   return (
     <>
       <section className="panel row spread">
-        <div><h2>Kill switch is {on ? "on" : "off"}</h2><p className="muted">{on ? "Every order is refused." : "Turning it on cancels open orders and refuses new ones. Positions stay as they are."}</p></div>
+        <div><h2>Kill switch is {on ? "on" : "off"}</h2><p className="muted">{on ? "Every order is refused." : "Turning it on cancels open orders, refuses new ones and pauses this account's bot. Positions stay as they are."}</p></div>
         {on ? manage && <button onClick={() => run(() => api(`/paper/accounts/${id}/kill-switch`, "PUT", { on: false }), "Trading is allowed again.")}>Allow trading again</button>
           : trade && <button className="danger" onClick={() => run(() => api(`/paper/accounts/${id}/kill-switch`, "PUT", { on: true }), "Kill switch is on. Open orders were cancelled.")}>Stop all trading</button>}
       </section>

@@ -97,7 +97,7 @@ public sealed record CandleSet(IReadOnlyList<Candle> Candles, int Expected)
 }
 
 /// <summary>Stores closed candles and asks the provider only for pages with missing bars. Gaps are reported, never filled in.</summary>
-public sealed class CandleStore(Db db, IMarketData market)
+public sealed class CandleStore(Db db, IMarketData market, TimeProvider clock)
 {
     public static readonly int[] Granularities = [300, 900, 3600, 21600, 86400];
     public const int MaxBars = 3000;
@@ -112,13 +112,18 @@ public sealed class CandleStore(Db db, IMarketData market)
         public decimal Volume { get; init; }
     }
 
+    /// <summary>Open time of the newest closed bar, allowing the provider a minute to settle it. Unfinished bars are never stored.</summary>
+    public DateTimeOffset LatestBar(int granularity)
+    {
+        var settled = clock.GetUtcNow().ToUnixTimeSeconds() - 60;
+        return DateTimeOffset.FromUnixTimeSeconds(settled - settled % granularity - granularity);
+    }
+
     public async Task<CandleSet> Get(string symbol, int granularity, int bars, CancellationToken ct)
     {
         if (!Granularities.Contains(granularity)) throw ApiError.Invalid("Unsupported timeframe.");
         if (bars is < 50 or > MaxBars) throw ApiError.Invalid($"Request between 50 and {MaxBars} bars.");
-        // Leave a minute for the provider to settle the newest bar. An unfinished bar is never stored.
-        var settled = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 60;
-        var to = DateTimeOffset.FromUnixTimeSeconds(settled - settled % granularity);
+        var to = LatestBar(granularity).AddSeconds(granularity);
         var from = to.AddSeconds(-(long)bars * granularity);
 
         var have = await Load(symbol, granularity, from, to, ct);

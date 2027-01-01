@@ -29,6 +29,8 @@ services.AddHttpClient("coinbase", c =>
 services.AddSingleton<IMarketData>(sp => new CoinbaseMarketData(sp.GetRequiredService<IHttpClientFactory>().CreateClient("coinbase"), sp.GetRequiredService<ILogger<CoinbaseMarketData>>()));
 services.AddSingleton<PaperMonitor>();
 services.AddHostedService(sp => sp.GetRequiredService<PaperMonitor>());
+services.AddSingleton(TimeProvider.System).AddSingleton<BotService>().AddSingleton<BotRunner>();
+services.AddHostedService(sp => sp.GetRequiredService<BotRunner>());
 services.AddOpenApi();
 services.AddAuthentication(SessionHandler.SchemeName).AddScheme<AuthenticationSchemeOptions, SessionHandler>(SessionHandler.SchemeName, null);
 services.AddAuthorization(o =>
@@ -151,6 +153,19 @@ var backtests = api.MapGroup("/backtests");
 backtests.MapGet("/", (ClaimsPrincipal p, BacktestService b, CancellationToken ct) => b.List(p.Actor(), ct));
 backtests.MapGet("/{id:guid}", (Guid id, ClaimsPrincipal p, BacktestService b, CancellationToken ct) => b.Get(p.Actor(), id, ct));
 backtests.MapPost("/", async (BacktestRequest r, ClaimsPrincipal p, BacktestService b, CancellationToken ct) => new { id = await b.Run(p.Actor(), r, ct) }).RequireAuthorization(Permissions.Research);
+
+var strategies = api.MapGroup("/strategies");
+strategies.MapGet("/", (ClaimsPrincipal p, BotService b, CancellationToken ct) => b.ListStrategies(p.Actor(), ct));
+strategies.MapPost("/", async (StrategyRequest r, ClaimsPrincipal p, BotService b, CancellationToken ct) => new { id = await b.CreateStrategy(p.Actor(), r, ct) }).RequireAuthorization(Permissions.Research);
+strategies.MapPost("/{id:guid}/versions", async (Guid id, StrategyRequest r, ClaimsPrincipal p, BotService b, CancellationToken ct) => new { version = await b.AddVersion(p.Actor(), id, r, ct) }).RequireAuthorization(Permissions.Research);
+
+var bots = api.MapGroup("/bots");
+bots.MapGet("/", (ClaimsPrincipal p, BotService b, CancellationToken ct) => b.List(p.Actor(), ct));
+bots.MapPost("/", async (BotRequest r, ClaimsPrincipal p, BotService b, CancellationToken ct) => new { id = await b.Create(p.Actor(), r, ct) }).RequireAuthorization(Permissions.Trade);
+bots.MapPut("/{id:guid}", async (Guid id, BotRequest r, ClaimsPrincipal p, BotService b, CancellationToken ct) => { await b.Configure(p.Actor(), id, r, ct); return Results.NoContent(); }).RequireAuthorization(Permissions.Trade);
+bots.MapGet("/{id:guid}/events", (Guid id, ClaimsPrincipal p, BotService b, CancellationToken ct) => b.Events(p.Actor(), id, ct));
+foreach (var (action, status) in new[] { ("start", "Running"), ("pause", "Paused"), ("stop", "Stopped") })
+    bots.MapPost($"/{{id:guid}}/{action}", async (Guid id, ClaimsPrincipal p, BotService b, CancellationToken ct) => { await b.SetStatus(p.Actor(), id, status, ct); return Results.NoContent(); }).RequireAuthorization(Permissions.Trade);
 
 app.Run();
 

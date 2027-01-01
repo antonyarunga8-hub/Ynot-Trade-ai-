@@ -21,6 +21,8 @@ public sealed class FakeMarket : IMarketData
     public readonly Dictionary<string, decimal> Ask = new() { ["BTC-USD"] = 100m, ["ETH-USD"] = 10m, ["SOL-USD"] = 1m };
     public TimeSpan Age = TimeSpan.Zero;
     public bool Down;
+    /// <summary>Optional price path for one symbol. The default is a slow wave.</summary>
+    public readonly Dictionary<string, Func<DateTimeOffset, decimal>> Path = [];
     public Func<DateTimeOffset, bool> Gap = _ => false;
     public int CandleCalls;
     public string Source => "synthetic-test-fixture";
@@ -40,10 +42,17 @@ public sealed class FakeMarket : IMarketData
             decimal P(long x) => 100 + Math.Round((decimal)(10 * Math.Sin(x / 12.0)), 4);
             var i = t.ToUnixTimeSeconds() / g;
             decimal o = P(i), c = P(i + 1);
+            if (Path.TryGetValue(s, out var path)) (o, c) = (path(t), path(t));
             list.Add(new(t, o, Math.Max(o, c), Math.Min(o, c), c, 1));
         }
         return Task.FromResult<IReadOnlyList<Candle>>(list);
     }
+}
+
+public sealed class TestClock : TimeProvider
+{
+    public TimeSpan Offset;
+    public override DateTimeOffset GetUtcNow() => DateTimeOffset.UtcNow + Offset;
 }
 
 public sealed class ApiFixture : IAsyncLifetime
@@ -52,7 +61,10 @@ public sealed class ApiFixture : IAsyncLifetime
     string admin = "", migrator = "";
     WebApplicationFactory<Program> factory = null!;
     public string App { get; private set; } = "";
+    /// <summary>Superuser connection to the temporary database, for arranging states the application cannot create.</summary>
+    public string Admin { get; private set; } = "";
     public FakeMarket Market { get; } = new();
+    public TestClock Clock { get; } = new();
     public IServiceProvider Services => factory.Services;
 
     public async ValueTask InitializeAsync()
@@ -67,7 +79,7 @@ public sealed class ApiFixture : IAsyncLifetime
             b.Pooling = name == "App";
             return b.ToString();
         }
-        (admin, migrator, App) = (Conn("TestAdmin"), Conn("Migrator", database), Conn("App", database));
+        (admin, Admin, migrator, App) = (Conn("TestAdmin"), Conn("TestAdmin", database), Conn("Migrator", database), Conn("App", database));
         await using (var c = new NpgsqlConnection(admin)) await c.ExecuteAsync($"CREATE DATABASE {database} OWNER ynot_owner");
         await Migrator.Run(migrator, NullLogger.Instance);
         await Migrator.Run(migrator, NullLogger.Instance); // running again must change nothing
@@ -79,8 +91,10 @@ public sealed class ApiFixture : IAsyncLifetime
             b.ConfigureTestServices(s =>
             {
                 s.AddSingleton<IMarketData>(Market);
-                // Tests run the monitor by hand, so they never race it.
-                s.Remove(s.Single(x => x.ServiceType == typeof(IHostedService) && x.ImplementationFactory?.Method.ReturnType == typeof(PaperMonitor)));
+                s.AddSingleton<TimeProvider>(Clock);
+                // Tests run the background services by hand, so they never race them.
+                foreach (var type in new[] { typeof(PaperMonitor), typeof(BotRunner) })
+                    s.Remove(s.Single(x => x.ServiceType == typeof(IHostedService) && x.ImplementationFactory?.Method.ReturnType == type));
             });
         });
         _ = factory.Server;
