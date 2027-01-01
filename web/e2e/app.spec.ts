@@ -85,6 +85,42 @@ test("a backtest runs on real history and reports both parts", async ({ page }) 
   await snapshot(page, "analytics/backtest.jpg");
 });
 
+test("strategies keep versions and a bot decides on live data", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Strategies" }).click();
+  await page.getByLabel("Name").fill("Trend follower");
+  await page.getByRole("button", { name: "Save strategy" }).click();
+  await expect(page.getByText("Saved Trend follower version 1.")).toBeVisible();
+  await page.getByRole("button", { name: "Add a version" }).click();
+  await page.getByRole("spinbutton", { name: "Fast average" }).fill("10");
+  await page.getByRole("spinbutton", { name: "Slow average" }).fill("30");
+  await page.getByRole("button", { name: "Save version" }).click();
+  await expect(page.getByText("Averages 10/30")).toBeVisible();
+  await expect(page.getByText("Averages 20/50")).toBeVisible();
+  await accessible(page);
+  await snapshot(page, "trading/strategies.jpg");
+
+  await page.getByRole("link", { name: "Bots" }).click();
+  for (const [name, market] of [["BTC trend", "BTC-USD"], ["ETH trend", "ETH-USD"]]) {
+    await page.getByLabel("Bot name").fill(name);
+    await page.getByRole("combobox", { name: /^Market/ }).selectOption(market);
+    await page.getByRole("button", { name: "Create bot" }).click();
+    await expect(page.getByRole("heading", { name: `${name} is stopped` })).toBeVisible();
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await expect(page.getByRole("heading", { name: `${name} is running` })).toBeVisible();
+    // Live prices decide the outcome, so any finished decision is correct. A problem is not.
+    await expect(page.getByText(/^(Bought .* \(simulated\)\.|Signal is to stay out\. Nothing to sell\.)$/).first()).toBeVisible({ timeout: 45_000 });
+    if (name === "BTC trend") await page.getByRole("button", { name: "New bot" }).click();
+  }
+  await accessible(page);
+  await snapshot(page, "trading/bots.jpg");
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page.getByRole("heading", { name: "ETH trend is paused" })).toBeVisible();
+  await page.getByRole("button", { name: "Resume" }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "ETH trend is stopped" })).toBeVisible();
+});
+
 test("the kill switch cancels open orders and blocks trading", async ({ page }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Risk limits" }).click();
@@ -121,7 +157,7 @@ test("team, audit and help work, in the light theme too", async ({ page }) => {
 test("pages fit a phone without sideways scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await signIn(page);
-  for (const url of ["/markets", "/trade", "/backtests", "/risk", "/team", "/audit", "/help/backtests"]) {
+  for (const url of ["/markets", "/trade", "/backtests", "/risk", "/strategies", "/bots", "/team", "/audit", "/help/backtests"]) {
     await page.goto(url);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForTimeout(700);

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Failed, Loading, MeContext } from "@/components/ui";
 import { api, useApi, type Me, type Status } from "@/lib/api";
 
-const pages = [["/markets", "Markets"], ["/trade", "Paper trading"], ["/backtests", "Backtests"], ["/risk", "Risk limits"], ["/team", "Team", "org.manage"], ["/audit", "Audit log", "audit.read"], ["/help", "Help"]];
+const pages = [["/markets", "Markets"], ["/trade", "Paper trading"], ["/backtests", "Backtests"], ["/strategies", "Strategies"], ["/bots", "Bots"], ["/risk", "Risk limits"], ["/team", "Team", "org.manage"], ["/audit", "Audit log", "audit.read"], ["/help", "Help"]];
 const states: Record<string, string> = { NotContacted: "not contacted yet", Connected: "connected", ProviderUnavailable: "unavailable" };
 
 export default function Shell({ children }: { children: ReactNode }) {

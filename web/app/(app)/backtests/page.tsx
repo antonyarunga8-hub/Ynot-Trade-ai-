@@ -1,12 +1,11 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { EquityChart } from "@/components/charts";
+import { describe, readSpec, StrategyFields } from "@/components/strategy";
 import { Failed, Field, Loading, Notice, PageHead, Table, useCan } from "@/components/ui";
-import { api, money, num, signed, timeframes, tone, useApi, when, type Backtest, type Metrics } from "@/lib/api";
+import { api, money, num, signed, timeframes, tone, useApi, when, type Backtest, type Metrics, type Strategy } from "@/lib/api";
 
 type Summary = Backtest<{ in: Metrics; out: Metrics }>;
-const describe = (s: Backtest["request"]["strategy"]) => (s.kind === "SmaCross" ? `Averages ${s.fast}/${s.slow}` : `RSI ${s.rsiPeriod}, ${s.rsiBuyBelow}/${s.rsiSellAbove}`);
-
 export default function Backtests() {
   const list = useApi<Summary[]>("/backtests");
   const can = useCan("research");
@@ -35,13 +34,14 @@ export default function Backtests() {
 }
 
 function Form({ done }: { done: (id: string) => void }) {
-  const [kind, setKind] = useState("SmaCross");
+  const saved = useApi<Strategy[]>("/strategies");
+  const [from, setFrom] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-    const strategy = kind === "SmaCross" ? { kind, fast: f.fast, slow: f.slow } : { kind, rsiPeriod: f.rsiPeriod, rsiBuyBelow: f.rsiBuyBelow, rsiSellAbove: f.rsiSellAbove };
+    const strategy = readSpec(f);
     setBusy(true); setError("");
     try { done((await api<{ id: string }>("/backtests", "POST", { symbol: f.symbol, granularity: f.granularity, bars: f.bars, feePct: f.feePct, halfSpreadPct: f.halfSpreadPct, slippagePct: f.slippagePct, strategy })).id); }
     catch (x) { setError((x as Error).message); }
@@ -56,11 +56,8 @@ function Form({ done }: { done: (id: string) => void }) {
         <Field label="Timeframe"><select name="granularity" defaultValue="3600">{Object.entries(timeframes).map(([g, l]) => <option key={g} value={g}>{l}</option>)}</select></Field>
         <Field label="History"><select name="bars" defaultValue="2000">{[500, 1000, 2000, 3000].map((b) => <option key={b} value={b}>{b} bars</option>)}</select></Field>
       </div>
-      <Field label="Strategy" hint={kind === "SmaCross" ? "Holds while the fast average is above the slow one." : "Buys when RSI falls below one level and sells above another."}>
-        <select value={kind} onChange={(e) => setKind(e.target.value)}><option value="SmaCross">Moving average cross</option><option value="RsiReversion">RSI reversion</option></select>
-      </Field>
-      {kind === "SmaCross" ? <div className="pair">{n("fast", "Fast average", 20)}{n("slow", "Slow average", 50)}</div>
-        : <>{n("rsiPeriod", "RSI length", 14)}<div className="pair">{n("rsiBuyBelow", "Buy below", 30)}{n("rsiSellAbove", "Sell above", 55)}</div></>}
+      {!!saved.data?.length && <Field label="Start from" hint="Fills in the settings of a saved strategy."><select value={from} onChange={(e) => setFrom(e.target.value)}><option value="">New settings</option>{saved.data.flatMap((x) => x.versions.map((v) => <option key={v.id} value={v.id}>{x.name} version {v.version}</option>))}</select></Field>}
+      <StrategyFields key={from} initial={saved.data?.flatMap((x) => x.versions).find((v) => v.id === from)?.spec} />
       <h3>Costs per trade side</h3>
       {n("feePct", "Fee %", 0.6, "0.001")}
       <div className="pair">{n("halfSpreadPct", "Half spread %", 0.01, "0.001")}{n("slippagePct", "Slippage %", 0.02, "0.001")}</div>
