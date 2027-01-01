@@ -2,7 +2,7 @@
 
 Save trading rules under a name and keep every version of them.
 
-*Applies to version 0.2. Last reviewed 1 January 2027.*
+*Applies to version 0.3. Last reviewed 1 January 2027.*
 
 ## Who this is for
 
@@ -20,7 +20,7 @@ Try your settings under **Backtests** first.
 
 ![Strategies page with a form and a saved strategy that has two versions](../visual-guides/trading/strategies.jpg)
 
-*A strategy with two versions. Captured from version 0.2 running with live Coinbase Exchange prices and a test account.*
+*A strategy with two versions. Captured from version 0.3 running with live Coinbase Exchange prices and a test account.*
 
 ## Controls
 
@@ -56,4 +56,5 @@ Strategies are visible to everyone in your organization and to nobody outside it
 ## Related guides
 
 - [Backtests](backtests.md)
+- [AI models](ai-models.md)
 - [Bots](bots.md)

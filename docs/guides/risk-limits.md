@@ -2,7 +2,7 @@
 
 Set the limits that every order on an account must pass.
 
-*Applies to version 0.2. Last reviewed 1 January 2027.*
+*Applies to version 0.3. Last reviewed 1 January 2027.*
 
 ## Who this is for
 
@@ -20,7 +20,7 @@ Create a paper account first.
 
 ![Risk limits page with the kill switch and eight limits](../visual-guides/administration/risk-limits.jpg)
 
-*Default limits on a new account. Captured from version 0.2 running with live Coinbase Exchange prices and a test account.*
+*Default limits on a new account. Captured from version 0.3 running with live Coinbase Exchange prices and a test account.*
 
 ## Controls
 

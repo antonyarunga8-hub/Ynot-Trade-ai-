@@ -2,7 +2,7 @@
 
 Let a saved strategy trade by itself with simulated money.
 
-*Applies to version 0.2. Last reviewed 1 January 2027.*
+*Applies to version 0.3. Last reviewed 1 January 2027.*
 
 ## Who this is for
 
@@ -22,7 +22,7 @@ Save a strategy first. Read the risk limits guide so you know what can stop an o
 
 ![Bots page with a list of bots, the selected bot's results, its buttons and an activity list](../visual-guides/trading/bots.jpg)
 
-*A running bot. Captured from version 0.2 running with live Coinbase Exchange prices and a test account.*
+*A running bot. Captured from version 0.3 running with live Coinbase Exchange prices and a test account.*
 
 ## Controls
 
@@ -44,6 +44,7 @@ The bot decides once per closed bar, about a minute after the bar closes. It buy
 | --- | --- |
 | A running bot controls this account | Pause or stop the bot before you trade on its account yourself. |
 | Order refused by the risk engine | The reasons follow the message. The bot decides again on the next bar. |
+| Paused because its AI model is no longer approved | Someone retired the model. Stop the bot, sell its position and choose another strategy. |
 | Will retry | Prices could not be read. The bot tries again every 10 seconds. |
 | Not responding | The server has not run the bot for over 90 seconds. |
 
@@ -66,5 +67,6 @@ A bot has the rights of the person who started it and pauses if they lose the ri
 ## Related guides
 
 - [Strategies](strategies.md)
+- [AI models](ai-models.md)
 - [Risk limits](risk-limits.md)
 - [Paper trading](paper-trading.md)
