@@ -1,0 +1,59 @@
+# Architecture
+
+One ASP.NET Core application, one PostgreSQL database and one Next.js web app. The brief recommends starting this way and splitting services out when load or a security boundary calls for it.
+
+```mermaid
+flowchart LR
+  Browser --> Web[Next.js web app]
+  Web -->|/api| API[ASP.NET Core API]
+  API --> Trading[Trading service]
+  Monitor[Background monitor] --> Trading
+  Trading --> Risk[Risk engine]
+  Risk -->|approved only| Paper[Paper broker]
+  API --> Backtest[Backtest service]
+  Trading --> Market[Market data adapter]
+  Backtest --> Market
+  Market --> Coinbase[Coinbase Exchange public API]
+  Trading --> DB[(PostgreSQL)]
+  Backtest --> DB
+```
+
+## Parts
+
+| Path | Responsibility |
+| --- | --- |
+| `src/Ynot.Domain` | Risk engine, fills, accounting, indicators and backtester. No network, database or clock access. |
+| `src/Ynot.Api` | Sign-in, permissions, storage, market data, order workflow and the background monitor |
+| `web` | User interface and in-app guides |
+| `tests` | Domain tests, and API tests against a temporary PostgreSQL database |
+
+## Main decisions
+
+**The risk engine stands alone.** `RiskEngine.Evaluate` is a pure function of the order, price, policy and account state, all gathered by the server. It does not know who or what asked for the order. A future bot or model can only submit an order like anyone else. Missing or old data leads to a refusal.
+
+**Orders on one account run in sequence.** The account row is locked while an order is checked and applied, so parallel orders cannot overspend. A client order ID makes retries safe.
+
+**The database isolates tenants.** The API connects as a role that does not own the tables. Row-level security returns nothing until a transaction names its organization. Three narrow functions are the only cross-tenant reads. Two list work for the monitor and one looks up an invitation by its hash.
+
+**History is append-only.** The API role may insert into the audit log, executions and backtests, but has no right to update or delete them.
+
+**Money uses decimals.** Amounts are `decimal` in C# and `numeric(38,18)` in PostgreSQL. Only the Sharpe and Sortino ratios use floating point. The browser receives JSON numbers for display and does no accounting.
+
+**Backtests avoid hindsight.** A signal from one bar's close trades at the next bar's open. Each run stores its settings, results and a fingerprint of the prices.
+
+**Left out for now.** Redis, Kafka, TimescaleDB, ClickHouse, Temporal and similar tools have no workload to justify them yet. The single API process also holds a short in-memory price cache and the order monitor.
+
+## API
+
+With the API running in development, the OpenAPI description is at `http://localhost:5080/openapi/v1.json`. Requests that change data need the header `X-Ynot-Request: 1`.
+
+## Settings
+
+| Name | Purpose |
+| --- | --- |
+| `ConnectionStrings__App` | Database connection for the restricted `ynot_app` role |
+| `ConnectionStrings__Migrator` | Connection for the owner role. Used at startup in development, or with `--migrate`. |
+| `ConnectionStrings__TestAdmin` | Tests only. Creates and drops temporary databases. |
+| `RateLimits__AuthPerMinute` | Sign-in and registration attempts per address each minute. Default 20. |
+| `AllowedHosts` | Host names the API answers to. Default is localhost only. |
+| `YNOT_API_URL` | Where the web app finds the API. Read when the web app is built. |
