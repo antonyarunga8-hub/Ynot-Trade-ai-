@@ -31,6 +31,12 @@ services.AddSingleton<PaperMonitor>();
 services.AddHostedService(sp => sp.GetRequiredService<PaperMonitor>());
 services.AddSingleton(TimeProvider.System).AddSingleton<BotService>().AddSingleton<BotRunner>();
 services.AddHostedService(sp => sp.GetRequiredService<BotRunner>());
+services.AddHttpClient("trainer", c =>
+{
+    c.BaseAddress = new(builder.Configuration["Trainer:Url"] ?? "http://127.0.0.1:8090/");
+    c.Timeout = TimeSpan.FromMinutes(5);
+});
+services.AddSingleton<ITrainer>(sp => new HttpTrainer(sp.GetRequiredService<IHttpClientFactory>().CreateClient("trainer"))).AddSingleton<ModelService>();
 services.AddOpenApi();
 services.AddAuthentication(SessionHandler.SchemeName).AddScheme<AuthenticationSchemeOptions, SessionHandler>(SessionHandler.SchemeName, null);
 services.AddAuthorization(o =>
@@ -166,6 +172,13 @@ bots.MapPut("/{id:guid}", async (Guid id, BotRequest r, ClaimsPrincipal p, BotSe
 bots.MapGet("/{id:guid}/events", (Guid id, ClaimsPrincipal p, BotService b, CancellationToken ct) => b.Events(p.Actor(), id, ct));
 foreach (var (action, status) in new[] { ("start", "Running"), ("pause", "Paused"), ("stop", "Stopped") })
     bots.MapPost($"/{{id:guid}}/{action}", async (Guid id, ClaimsPrincipal p, BotService b, CancellationToken ct) => { await b.SetStatus(p.Actor(), id, status, ct); return Results.NoContent(); }).RequireAuthorization(Permissions.Trade);
+
+var models = api.MapGroup("/models");
+models.MapGet("/", (ClaimsPrincipal p, ModelService m, CancellationToken ct) => m.List(p.Actor(), ct));
+models.MapGet("/{id:guid}", (Guid id, ClaimsPrincipal p, ModelService m, CancellationToken ct) => m.Get(p.Actor(), id, ct));
+models.MapPost("/", async (TrainRequest r, ClaimsPrincipal p, ModelService m, CancellationToken ct) => new { id = await m.Train(p.Actor(), r, ct) }).RequireAuthorization(Permissions.Research);
+models.MapPost("/{id:guid}/retire", async (Guid id, ClaimsPrincipal p, ModelService m, CancellationToken ct) => { await m.Retire(p.Actor(), id, ct); return Results.NoContent(); }).RequireAuthorization(Permissions.Research);
+models.MapPost("/{id:guid}/strategy", async (Guid id, ModelStrategyRequest r, ClaimsPrincipal p, BotService b, CancellationToken ct) => new { id = await b.CreateModelStrategy(p.Actor(), id, r, ct) }).RequireAuthorization(Permissions.Research);
 
 app.Run();
 

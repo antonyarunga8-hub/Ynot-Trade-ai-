@@ -49,6 +49,22 @@ public sealed class FakeMarket : IMarketData
     }
 }
 
+/// <summary>Returns a fixed momentum model. Skill 0 makes it useless.</summary>
+public sealed class FakeTrainer : ITrainer
+{
+    public double Skill = 5;
+    public bool Down;
+    public Task Hold = Task.CompletedTask;
+    public Task<string> Versions(CancellationToken ct) => Down ? Task.FromException<string>(new ApiError(503, "TRAINER_UNAVAILABLE", "down")) : Task.FromResult("test trainer");
+    public async Task<(ModelArtifact Model, double[] Probabilities)> Fit(ModelKind kind, double[][] rows, bool[] labels, double[][] probe, CancellationToken ct)
+    {
+        await Hold;
+        var n = Features.Names.Length;
+        var model = new ModelArtifact(ModelKind.Logistic, new double[n], [.. Enumerable.Repeat(1.0, n)], [Skill, .. new double[n - 1]], 0, []);
+        return (model, [.. probe.Select(model.Probability)]);
+    }
+}
+
 public sealed class TestClock : TimeProvider
 {
     public TimeSpan Offset;
@@ -65,6 +81,7 @@ public sealed class ApiFixture : IAsyncLifetime
     public string Admin { get; private set; } = "";
     public FakeMarket Market { get; } = new();
     public TestClock Clock { get; } = new();
+    public FakeTrainer Trainer { get; } = new();
     public IServiceProvider Services => factory.Services;
 
     public async ValueTask InitializeAsync()
@@ -92,6 +109,7 @@ public sealed class ApiFixture : IAsyncLifetime
             {
                 s.AddSingleton<IMarketData>(Market);
                 s.AddSingleton<TimeProvider>(Clock);
+                s.AddSingleton<ITrainer>(Trainer);
                 // Tests run the background services by hand, so they never race them.
                 foreach (var type in new[] { typeof(PaperMonitor), typeof(BotRunner) })
                     s.Remove(s.Single(x => x.ServiceType == typeof(IHostedService) && x.ImplementationFactory?.Method.ReturnType == type));

@@ -119,10 +119,10 @@ public sealed class CandleStore(Db db, IMarketData market, TimeProvider clock)
         return DateTimeOffset.FromUnixTimeSeconds(settled - settled % granularity - granularity);
     }
 
-    public async Task<CandleSet> Get(string symbol, int granularity, int bars, CancellationToken ct)
+    public async Task<CandleSet> Get(string symbol, int granularity, int bars, CancellationToken ct, int max = MaxBars)
     {
         if (!Granularities.Contains(granularity)) throw ApiError.Invalid("Unsupported timeframe.");
-        if (bars is < 50 or > MaxBars) throw ApiError.Invalid($"Request between 50 and {MaxBars} bars.");
+        if (bars < 50 || bars > max) throw ApiError.Invalid($"Request between 50 and {max} bars.");
         var to = LatestBar(granularity).AddSeconds(granularity);
         var from = to.AddSeconds(-(long)bars * granularity);
 

@@ -1,14 +1,15 @@
 namespace Ynot.Domain;
 
-public enum StrategyKind { SmaCross, RsiReversion }
+public enum StrategyKind { SmaCross, RsiReversion, Model }
 
 /// <summary>A constrained strategy definition. Users choose parameters; no user code is executed.</summary>
-public sealed record StrategySpec(StrategyKind Kind, int Fast = 20, int Slow = 50, int RsiPeriod = 14, decimal RsiBuyBelow = 30, decimal RsiSellAbove = 55)
+public sealed record StrategySpec(StrategyKind Kind, int Fast = 20, int Slow = 50, int RsiPeriod = 14, decimal RsiBuyBelow = 30, decimal RsiSellAbove = 55, Guid? ModelId = null)
 {
     public IReadOnlyList<string> Validate()
     {
         var e = new List<string>();
-        if (Kind == StrategyKind.SmaCross)
+        if (Kind == StrategyKind.Model) { if (ModelId is null) e.Add("Choose a model."); }
+        else if (Kind == StrategyKind.SmaCross)
         {
             if (Fast is < 2 or > 400 || Slow is < 3 or > 400) e.Add("Average lengths must be between 2 and 400 bars.");
             if (Fast >= Slow) e.Add("The fast average must be shorter than the slow average.");
@@ -22,11 +23,12 @@ public sealed record StrategySpec(StrategyKind Kind, int Fast = 20, int Slow = 5
         return e;
     }
 
-    public int WarmupBars => Kind == StrategyKind.SmaCross ? Slow : RsiPeriod + 1;
+    public int WarmupBars => Kind switch { StrategyKind.SmaCross => Slow, StrategyKind.RsiReversion => RsiPeriod + 1, _ => Features.Warmup };
 
     /// <summary>Desired state after each bar closes: true is long, false is flat, null is no decision yet.</summary>
     public bool?[] Signals(IReadOnlyList<Candle> candles)
     {
+        if (Kind == StrategyKind.Model) throw new NotSupportedException("A model decides through ModelArtifact.");
         var closes = candles.Select(c => c.Close).ToArray();
         var s = new bool?[closes.Length];
         if (Kind == StrategyKind.SmaCross)
@@ -87,6 +89,9 @@ public static class Backtester
         var signals = spec.Signals(candles);
         return new(Simulate(candles, signals, first, split, s), Simulate(candles, signals, split, candles.Count, s));
     }
+
+    /// <summary>Trades ready-made signals from bar <paramref name="from"/>. The signal of the bar before decides each trade.</summary>
+    public static Segment RunSignals(IReadOnlyList<Candle> candles, bool?[] signals, int from, int to, BacktestSettings s) => Simulate(candles, signals, from, to, s);
 
     static Segment Simulate(IReadOnlyList<Candle> c, bool?[] signals, int from, int to, BacktestSettings s)
     {

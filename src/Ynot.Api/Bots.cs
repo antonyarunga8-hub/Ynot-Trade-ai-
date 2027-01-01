@@ -56,12 +56,21 @@ public sealed class BotService(Db db, MarketOptions options)
     public async Task<Guid> CreateStrategy(Actor a, StrategyRequest r, CancellationToken ct)
     {
         var name = Name(r.Name, 60);
-        var spec = Valid(r.Spec);
+        return await SaveStrategy(a, name, Valid(r.Spec), ct);
+    }
+
+    /// <summary>The only way to turn a model into a strategy, and only for one that passed its tests.</summary>
+    public Task<Guid> CreateModelStrategy(Actor a, Guid modelId, ModelStrategyRequest r, CancellationToken ct) =>
+        SaveStrategy(a, Name(r.Name, 60), new(StrategyKind.Model, ModelId: modelId), ct);
+
+    async Task<Guid> SaveStrategy(Actor a, string name, StrategySpec spec, CancellationToken ct)
+    {
         var id = Guid.CreateVersion7();
         try
         {
             return await db.Tenant(a.OrgId, a.UserId, async c =>
             {
+                if (spec.Kind == StrategyKind.Model && await ModelService.Usable(c, spec.ModelId) is null) throw NotApproved();
                 await c.ExecuteAsync("INSERT INTO strategies (id, org_id, name, created_by) VALUES (@id, @OrgId, @name, @UserId)", new { id, a.OrgId, name, a.UserId });
                 await InsertVersion(c, a, id, 1, spec);
                 return id;
@@ -113,7 +122,7 @@ public sealed class BotService(Db db, MarketOptions options)
         var (id, accountId) = (Guid.CreateVersion7(), Guid.CreateVersion7());
         return await db.Tenant(a.OrgId, a.UserId, async c =>
         {
-            await RequireVersion(c, r.StrategyVersionId);
+            await RequireVersion(c, r);
             if (await c.QuerySingleAsync<int>("SELECT count(*)::int FROM bots") >= MaxBots) throw new ApiError(409, "BOT_LIMIT", $"An organization can have up to {MaxBots} bots.");
             await TradingService.InsertAccount(c, a, accountId, $"Bot: {name}", r.StartingCash);
             await c.ExecuteAsync("""
@@ -137,7 +146,7 @@ public sealed class BotService(Db db, MarketOptions options)
             if (bot.Status != "Stopped") throw new ApiError(409, "BOT_NOT_STOPPED", "Stop the bot before you change it.");
             if (await c.QuerySingleAsync<bool>("SELECT EXISTS (SELECT 1 FROM positions WHERE account_id = @AccountId AND quantity > 0)", bot))
                 throw new ApiError(409, "BOT_HOLDS_POSITION", "Sell the bot's position in Paper trading before you change it.");
-            await RequireVersion(c, r.StrategyVersionId);
+            await RequireVersion(c, r);
             await c.ExecuteAsync("""
                 UPDATE bots SET name = @name, strategy_version_id = @StrategyVersionId, symbol = @Symbol, granularity = @Granularity, allocation_pct = @AllocationPct, config_version = config_version + 1, last_bar = NULL WHERE id = @botId
                 """, new { botId, name, r.StrategyVersionId, r.Symbol, r.Granularity, r.AllocationPct });
@@ -184,10 +193,15 @@ public sealed class BotService(Db db, MarketOptions options)
     internal static Task Event(NpgsqlConnection c, Guid orgId, Guid botId, string kind, string message, DateTimeOffset? bar = null) =>
         c.ExecuteAsync("INSERT INTO bot_events (org_id, bot_id, kind, message, bar) VALUES (@orgId, @botId, @kind, @message, @bar)", new { orgId, botId, kind, message, bar = bar?.UtcDateTime });
 
-    static async Task RequireVersion(NpgsqlConnection c, Guid id)
+    static async Task RequireVersion(NpgsqlConnection c, BotRequest r)
     {
-        if (!await c.QuerySingleAsync<bool>("SELECT EXISTS (SELECT 1 FROM strategy_versions WHERE id = @id)", new { id })) throw ApiError.NotFound("Strategy version");
+        var text = await c.QuerySingleOrDefaultAsync<string>("SELECT spec::text FROM strategy_versions WHERE id = @StrategyVersionId", new { r.StrategyVersionId }) ?? throw ApiError.NotFound("Strategy version");
+        var spec = Json.Read<StrategySpec>(text);
+        if (spec.Kind != StrategyKind.Model) return;
+        var model = await ModelService.Usable(c, spec.ModelId) ?? throw NotApproved();
+        if (model.Symbol != r.Symbol || model.Granularity != r.Granularity) throw ApiError.Invalid("A model works only on the market and timeframe it was trained on. Choose the same ones for the bot.");
     }
+    static ApiError NotApproved() => new(409, "MODEL_NOT_APPROVED", "Only a model that passed every check, and is not retired, can drive a bot.");
     void Validate(BotRequest r)
     {
         if (r.Symbol is null || !options.Symbols.Contains(r.Symbol)) throw ApiError.Invalid("Unknown instrument.");
@@ -197,6 +211,7 @@ public sealed class BotService(Db db, MarketOptions options)
     static StrategySpec Valid(StrategySpec? spec)
     {
         if (spec is null || !Enum.IsDefined(spec.Kind)) throw ApiError.Invalid("Choose a strategy type.");
+        if (spec.Kind == StrategyKind.Model) throw ApiError.Invalid("Create a model strategy from the AI models page.");
         var errors = spec.Validate();
         return errors.Count == 0 ? spec : throw ApiError.Invalid(string.Join(" ", errors));
     }
@@ -244,17 +259,22 @@ public sealed class BotRunner(Db db, TradingService trading, CandleStore candles
 
     async Task Run(Guid orgId, Guid botId, CancellationToken ct)
     {
-        var (bot, role, held) = await db.Tenant(orgId, null, async c =>
+        var (bot, role, held, model) = await db.Tenant(orgId, null, async c =>
         {
             await c.ExecuteAsync("UPDATE bots SET last_heartbeat = now() WHERE id = @botId AND status = 'Running'", new { botId });
             var b = await c.QuerySingleOrDefaultAsync<BotRow>(BotService.Select + " WHERE b.id = @botId AND b.status = 'Running'", new { botId });
-            if (b is null) return (null, null, 0m);
+            if (b is null) return (null, null, 0m, null);
             return ((BotRow?)b, await c.QuerySingleOrDefaultAsync<string>("SELECT role FROM memberships WHERE org_id = @orgId AND user_id = @StartedBy", new { orgId, b.StartedBy }),
-                await c.QuerySingleOrDefaultAsync<decimal>("SELECT quantity FROM positions WHERE account_id = @AccountId AND symbol = @Symbol", b));
+                await c.QuerySingleOrDefaultAsync<decimal>("SELECT quantity FROM positions WHERE account_id = @AccountId AND symbol = @Symbol", b),
+                Json.Read<StrategySpec>(b.Spec) is { Kind: StrategyKind.Model } s ? await ModelService.Usable(c, s.ModelId) : null);
         }, ct);
         if (bot is null) return;
         // A bot has exactly the rights of the person who started it, checked afresh each time.
         if (role is null || !Permissions.For(role).Contains(Permissions.Trade)) { await Pause(orgId, botId, "Paused because the person who started it can no longer trade.", ct); return; }
+
+        var spec = Json.Read<StrategySpec>(bot.Spec);
+        // Checked on every pass, so a retired model stops trading at once.
+        if (spec.Kind == StrategyKind.Model && model is null) { await Pause(orgId, botId, "Paused because its AI model is no longer approved.", ct); return; }
 
         var bar = candles.LatestBar(bot.Granularity);
         if (bot.LastBar >= bar.UtcDateTime) return;
@@ -268,9 +288,17 @@ public sealed class BotRunner(Db db, TradingService trading, CandleStore candles
         }
         if (set.Missing > MaxMissing) { await Done(orgId, bot, bar, $"{set.Missing} of {History} bars are missing, so no decision was made.", "Problem", ct); return; }
 
-        var signal = Json.Read<StrategySpec>(bot.Spec).Signals(set.Candles)[^1];
+        bool? signal;
+        var why = "";
+        if (model is { Model: var m })
+        {
+            var chance = Features.Build(set.Candles)[^1] is { } x ? m.Probability(x) : (double?)null;
+            signal = chance is null ? null : m.Hold(chance.Value, held > 0);
+            why = FormattableString.Invariant($" Model's chance of a rise: {chance:P1}. It buys from {m.BuyAt:P0} and sells below {m.SellBelow:P0}.");
+        }
+        else signal = spec.Signals(set.Candles)[^1];
         if (signal is null) { await Done(orgId, bot, bar, "Not enough history for a decision.", "Problem", ct); return; }
-        if (signal.Value == held > 0) { await Done(orgId, bot, bar, held > 0 ? "Signal is to hold. Position kept." : "Signal is to stay out. Nothing to sell.", null, ct); return; }
+        if (signal.Value == held > 0) { await Done(orgId, bot, bar, (held > 0 ? "Signal is to hold. Position kept." : "Signal is to stay out. Nothing to sell.") + why, null, ct); return; }
 
         var side = signal.Value ? Side.Buy : Side.Sell;
         // The ID is fixed by bot, bar and side, so a crash or restart cannot repeat the order.
@@ -297,8 +325,8 @@ public sealed class BotRunner(Db db, TradingService trading, CandleStore candles
         catch (ApiError e) when (e.Code == "BOT_NOT_RUNNING") { return; } // paused while deciding
         var reasons = string.Join(" ", Json.Read<RiskViolation[]>(order.Reasons).Select(v => v.Message));
         await Done(orgId, bot, bar, order.Status == "Filled"
-            ? FormattableString.Invariant($"{(side == Side.Buy ? "Bought" : "Sold")} {quantity:0.########} {bot.Symbol} at {order.FillPrice:N2} (simulated).")
-            : $"{side} order refused by the risk engine. {reasons}", order.Status == "Filled" ? "Order" : "Problem", ct);
+            ? FormattableString.Invariant($"{(side == Side.Buy ? "Bought" : "Sold")} {quantity:0.########} {bot.Symbol} at {order.FillPrice:N2} (simulated).{why}")
+            : $"{side} order refused by the risk engine. {reasons}{why}", order.Status == "Filled" ? "Order" : "Problem", ct);
     }
 
     /// <summary>Finishes a bar. Routine "no change" results only update the note, which keeps the log readable.</summary>

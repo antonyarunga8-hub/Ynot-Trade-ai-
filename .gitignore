@@ -12,3 +12,6 @@ playwright-report/
 .vs/
 .idea/
 *.user
+ml/.venv/
+__pycache__/
+.pytest_cache/
