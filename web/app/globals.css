@@ -34,6 +34,7 @@ input, select { width: 100%; min-height: 40px; padding: 0 10px; background: var(
 .notfound { min-height: 100vh; align-content: center; justify-items: start; margin: 0 auto; max-width: 560px; } .notfound .logo { width: 240px; margin-bottom: 16px; }
 .rail nav { display: grid; gap: 2px; } .rail nav a { padding: 9px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; font-weight: 550; }
 .rail nav a:hover { color: var(--ink); } .rail nav a[aria-current] { background: var(--raised); color: var(--ink); }
+.count { background: var(--brand); color: var(--on-brand); border-radius: 4px; padding: 1px 6px; font-size: 13px; font-weight: 650; white-space: nowrap; } tr.unread { font-weight: 600; }
 .who { margin-top: auto; padding: 10px; display: grid; justify-items: start; gap: 6px; overflow-wrap: anywhere; }
 .simbar { background: var(--sim); color: var(--sim-ink); padding: 6px 24px; font-weight: 600; font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: space-between; }
 main { padding: 24px; display: grid; gap: 20px; align-content: start; max-width: 1440px; }

@@ -29,7 +29,7 @@ services.AddHttpClient("coinbase", c =>
 services.AddSingleton<IMarketData>(sp => new CoinbaseMarketData(sp.GetRequiredService<IHttpClientFactory>().CreateClient("coinbase"), sp.GetRequiredService<ILogger<CoinbaseMarketData>>()));
 services.AddSingleton<PaperMonitor>();
 services.AddHostedService(sp => sp.GetRequiredService<PaperMonitor>());
-services.AddSingleton(TimeProvider.System).AddSingleton<BotService>().AddSingleton<BotRunner>();
+services.AddSingleton(TimeProvider.System).AddSingleton<BotService>().AddSingleton<AlertService>().AddSingleton<HistoryService>().AddSingleton<BotRunner>();
 services.AddHostedService(sp => sp.GetRequiredService<BotRunner>());
 services.AddHttpClient("trainer", c =>
 {
@@ -149,6 +149,7 @@ var accounts = api.MapGroup("/paper/accounts");
 accounts.MapGet("/", (ClaimsPrincipal p, TradingService t, CancellationToken ct) => t.ListAccounts(p.Actor(), ct));
 accounts.MapPost("/", async (CreateAccountRequest r, ClaimsPrincipal p, TradingService t, CancellationToken ct) => new { id = await t.CreateAccount(p.Actor(), r, ct) }).RequireAuthorization(Permissions.Trade);
 accounts.MapGet("/{id:guid}", (Guid id, ClaimsPrincipal p, TradingService t, CancellationToken ct) => t.GetAccount(p.Actor(), id, ct));
+accounts.MapGet("/{id:guid}/history", (Guid id, ClaimsPrincipal p, HistoryService h, CancellationToken ct) => h.Get(p.Actor(), id, ct));
 accounts.MapGet("/{id:guid}/orders", (Guid id, ClaimsPrincipal p, TradingService t, CancellationToken ct) => t.ListOrders(p.Actor(), id, ct));
 accounts.MapPost("/{id:guid}/orders", async (Guid id, OrderRequest r, ClaimsPrincipal p, TradingService t, CancellationToken ct) => (await t.PlaceOrder(p.Actor(), id, r, ct)).View()).RequireAuthorization(Permissions.Trade);
 accounts.MapDelete("/{id:guid}/orders/{orderId:guid}", async (Guid id, Guid orderId, ClaimsPrincipal p, TradingService t, CancellationToken ct) => { await t.CancelOrder(p.Actor(), id, orderId, ct); return Results.NoContent(); }).RequireAuthorization(Permissions.Trade);
@@ -172,6 +173,9 @@ bots.MapPut("/{id:guid}", async (Guid id, BotRequest r, ClaimsPrincipal p, BotSe
 bots.MapGet("/{id:guid}/events", (Guid id, ClaimsPrincipal p, BotService b, CancellationToken ct) => b.Events(p.Actor(), id, ct));
 foreach (var (action, status) in new[] { ("start", "Running"), ("pause", "Paused"), ("stop", "Stopped") })
     bots.MapPost($"/{{id:guid}}/{action}", async (Guid id, ClaimsPrincipal p, BotService b, CancellationToken ct) => { await b.SetStatus(p.Actor(), id, status, ct); return Results.NoContent(); }).RequireAuthorization(Permissions.Trade);
+
+api.MapGet("/alerts", (int? take, ClaimsPrincipal p, AlertService s, CancellationToken ct) => s.List(p.Actor(), take ?? 100, ct));
+api.MapPost("/alerts/read", async (ReadAlertsRequest r, ClaimsPrincipal p, AlertService s, CancellationToken ct) => { await s.MarkRead(p.Actor(), r.UpTo, ct); return Results.NoContent(); });
 
 var models = api.MapGroup("/models");
 models.MapGet("/", (ClaimsPrincipal p, ModelService m, CancellationToken ct) => m.List(p.Actor(), ct));

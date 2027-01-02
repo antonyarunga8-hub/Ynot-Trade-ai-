@@ -2,7 +2,7 @@
 
 Let a saved strategy trade by itself with simulated money.
 
-*Applies to version 0.4. Last reviewed 2 January 2027.*
+*Applies to version 0.5. Last reviewed 2 January 2027.*
 
 ## Who this is for
 
@@ -18,11 +18,15 @@ Save a strategy first. Read the risk limits guide so you know what can stop an o
 2. Choose the strategy version, market, timeframe and starting cash, then choose **Create bot**.
 3. Check the bot's limits under **Risk limits**. It has its own set.
 4. Choose **Start**. The first check follows within about 10 seconds.
-5. Follow the **Activity** list.
+5. Follow **Account history** and the **Activity** list. Problems also appear under [Alerts](alerts.md).
 
 ![Bots page with a list of bots, the selected bot's results, its buttons and an activity list](../../assets/screenshots/trading/bots.jpg)
 
-*A running bot. Captured from version 0.4 running with live Coinbase Exchange prices and a test account.*
+*A running bot. Captured from version 0.5 running with live Coinbase Exchange prices and a test account.*
+
+![A bot's account history chart, showing its value falling after each trade, mostly because of fees](../../assets/screenshots/trading/bot-history.jpg)
+
+*Account history of a bot that ran on five-minute bars with live prices and simulated money.*
 
 ## Controls
 
@@ -36,7 +40,9 @@ Save a strategy first. Read the risk limits guide so you know what can stop an o
 
 ## What to expect
 
-The bot decides once per closed bar, about a minute after the bar closes. It buys with the share of cash you set, kept within its risk limits, and sells everything when the signal ends. Results will differ from a backtest because real prices, timing and costs differ.
+The bot decides once per closed bar, about a minute after the bar closes. It buys with the share of cash you set, kept within its risk limits, and sells everything when the signal ends. The account history chart covers the bot's whole life. It is calculated from the bot's trades and real closing prices, so it also covers bots made before the chart existed. Bars get wider as the bot gets older. The largest drop is measured at bar closes, so a brief fall between them does not show.
+
+Results will differ from a backtest because real prices, timing and costs differ.
 
 ## Common errors
 
@@ -45,6 +51,7 @@ The bot decides once per closed bar, about a minute after the bar closes. It buy
 | A running bot controls this account | Pause or stop the bot before you trade on its account yourself. |
 | Order refused by the risk engine | The reasons follow the message. The bot decides again on the next bar. |
 | Paused because its AI model is no longer approved | Someone retired the model. Stop the bot, sell its position and choose another strategy. |
+| The chart appears about 15 minutes after the bot is created | There are too few closed bars to draw yet. |
 | Will retry | Prices could not be read. The bot tries again every 10 seconds. |
 | Not responding | The server has not run the bot for over 90 seconds. |
 
@@ -66,6 +73,7 @@ A bot has the rights of the person who started it and pauses if they lose the ri
 
 ## Related guides
 
+- [Alerts](alerts.md)
 - [Strategies](strategies.md)
 - [AI models](ai-models.md)
 - [Risk limits](risk-limits.md)

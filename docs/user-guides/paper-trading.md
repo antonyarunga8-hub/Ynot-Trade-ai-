@@ -2,7 +2,7 @@
 
 Practise placing orders with simulated money against real prices.
 
-*Applies to version 0.4. Last reviewed 2 January 2027.*
+*Applies to version 0.5. Last reviewed 2 January 2027.*
 
 ## Who this is for
 
@@ -22,7 +22,7 @@ Create a paper account with between 100 and 1,000,000 simulated dollars.
 
 ![Paper trading page with account figures, an order form, one position and a list of orders](../../assets/screenshots/trading/paper-trading.jpg)
 
-*A filled order, an order waiting for its price, and an order refused by the risk engine. Captured from version 0.4 running with live Coinbase Exchange prices and a test account.*
+*A filled order, an order waiting for its price, and an order refused by the risk engine. Captured from version 0.5 running with live Coinbase Exchange prices and a test account.*
 
 ## Controls
 

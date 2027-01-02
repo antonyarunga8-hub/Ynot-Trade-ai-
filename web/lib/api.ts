@@ -17,7 +17,7 @@ export async function api<T = void>(path: string, method = "GET", body?: unknown
 }
 
 /** Loads a path and optionally refreshes it. After a failed refresh the old data stays, with `error` set so the page can say so. */
-export function useApi<T>(path: string | null, every = 0) {
+export function useApi<T>(path: string | null, every = 0, whenHidden = false) {
   const [state, set] = useState<{ path: string | null; data?: T; error?: ApiError }>({ path });
   const latest = useRef(0);
   const reload = useCallback(async () => {
@@ -35,9 +35,9 @@ export function useApi<T>(path: string | null, every = 0) {
   useEffect(() => {
     void reload();
     if (!every) return;
-    const t = setInterval(() => { if (!document.hidden) void reload(); }, every);
+    const t = setInterval(() => { if (whenHidden || !document.hidden) void reload(); }, every);
     return () => clearInterval(t);
-  }, [reload, every]);
+  }, [reload, every, whenHidden]);
   const current = state.path === path;
   return { data: current ? state.data : undefined, error: current ? state.error : undefined, reload };
 }
@@ -55,6 +55,8 @@ export type Order = { id: string; symbol: string; side: string; type: string; qu
 export type Spec = { kind: string; fast: number; slow: number; rsiPeriod: number; rsiBuyBelow: number; rsiSellAbove: number; modelId?: string | null };
 export type Strategy = { id: string; name: string; versions: { id: string; version: number; spec: Spec; createdAt: string }[] };
 export type Bot = { id: string; name: string; accountId: string; strategyVersionId: string; strategyName: string; strategyVersion: number; spec: Spec; symbol: string; granularity: number; allocationPct: number; configVersion: number; status: string; note: string; lastBar: string | null; lastHeartbeat: string | null; startingCash: number; realizedPnl: number; fees: number; closedTrades: number; wins: number; responding: boolean };
+export type Alerts = { unread: number; items: { id: number; severity: string; message: string; at: string; unread: boolean; source: string; botId: string | null }[] };
+export type History = { granularity: number; points: Point[]; missing: number; maxDrawdownPct: number };
 export type Model = {
   id: string; number: number; kind: string; symbol: string; granularity: number; horizon: number; bars: number; status: string; error: string | null; dataSource: string | null; dataSha256: string | null; missingBars: number | null; trainer: string | null; createdAt: string; retiredAt: string | null;
   report: null | {

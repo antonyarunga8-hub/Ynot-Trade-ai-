@@ -7,7 +7,7 @@ import { api, useApi, when, type Account, type Policy } from "@/lib/api";
 const fields: [Exclude<keyof Policy, "killSwitch">, string, string, number][] = [
   ["maxOrderNotional", "Largest order (USD)", "Value of a single order.", 1000000], ["maxPositionNotional", "Largest position (USD)", "Value held in one market, with open buys.", 5000000],
   ["maxGrossExposure", "Largest total exposure (USD)", "Value across all markets, with open buys.", 10000000], ["maxOpenPositions", "Most open positions", "Markets held at once.", 50],
-  ["maxDailyLoss", "Daily loss limit (USD)", "Blocks buying for the rest of the UTC day.", 1000000], ["maxDrawdownPct", "Drawdown limit (%)", "Blocks buying this far below the peak value.", 50],
+  ["maxDailyLoss", "Daily loss limit (USD)", "Blocks buying while the loss for the UTC day is this large.", 1000000], ["maxDrawdownPct", "Drawdown limit (%)", "Blocks buying this far below the peak value.", 50],
   ["maxOrdersPerMinute", "Most orders per minute", "Counts refused orders too.", 60], ["maxQuoteAgeSeconds", "Oldest usable price (seconds)", "Older prices are refused.", 120],
 ];
 

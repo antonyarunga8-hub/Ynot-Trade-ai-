@@ -25,6 +25,7 @@ public sealed class BotRow
     public Guid? StartedBy { get; init; }
     public DateTime? LastBar { get; init; }
     public DateTime? LastHeartbeat { get; init; }
+    public DateTime? ProblemSince { get; init; }
     public decimal StartingCash { get; init; }
     public decimal Cash { get; init; }
     public decimal RealizedPnl { get; init; }
@@ -166,7 +167,7 @@ public sealed class BotService(Db db, MarketOptions options)
         var note = status == "Running" ? "Waiting for the first check." : "";
         // Starting after a stop looks at the newest bar at once. Resuming after a pause does not repeat a bar.
         await c.ExecuteAsync("""
-            UPDATE bots SET status = @status, note = @note, started_by = CASE WHEN @status = 'Running' THEN @UserId ELSE started_by END,
+            UPDATE bots SET status = @status, note = @note, problem_since = NULL, started_by = CASE WHEN @status = 'Running' THEN @UserId ELSE started_by END,
               last_heartbeat = CASE WHEN @status = 'Running' THEN now() ELSE last_heartbeat END, last_bar = CASE WHEN @reset THEN NULL ELSE last_bar END WHERE id = @botId
             """, new { botId, status, note, a.UserId, reset = status == "Running" && bot.Status == "Stopped" });
         var verb = (bot.Status, status) switch { ("Paused", "Running") => "resumed", (_, "Running") => "started", (_, "Paused") => "paused", _ => "stopped" };
@@ -178,15 +179,19 @@ public sealed class BotService(Db db, MarketOptions options)
     internal static async Task PauseForKillSwitch(NpgsqlConnection c, Guid orgId, Guid accountId)
     {
         const string reason = "Paused by the kill switch.";
-        if (await c.QuerySingleOrDefaultAsync<Guid?>("UPDATE bots SET status = 'Paused', note = @reason WHERE account_id = @accountId AND status = 'Running' RETURNING id", new { accountId, reason }) is { } id)
-            await Event(c, orgId, id, "Problem", reason);
+        if (await c.QuerySingleOrDefaultAsync<Guid?>("UPDATE bots SET status = 'Paused', note = @reason, problem_since = NULL WHERE account_id = @accountId AND status = 'Running' RETURNING id", new { accountId, reason }) is not { } id) return;
+        await Event(c, orgId, id, "Problem", reason);
+        await AlertService.Raise(c, orgId, accountId, true, reason);
     }
+
+    /// <summary>Always taken before the bot's own row, so two transactions cannot each wait for the other.</summary>
+    internal static async Task LockAccount(NpgsqlConnection c, Guid botId) =>
+        await TradingService.Lock(c, await c.QuerySingleOrDefaultAsync<Guid?>("SELECT account_id FROM bots WHERE id = @botId", new { botId }) ?? throw ApiError.NotFound("Bot"));
 
     /// <summary>Takes the account lock that orders also take, so a status change and an order can never overlap.</summary>
     internal static async Task<BotRow> Locked(NpgsqlConnection c, Guid botId)
     {
-        var accountId = await c.QuerySingleOrDefaultAsync<Guid?>("SELECT account_id FROM bots WHERE id = @botId", new { botId }) ?? throw ApiError.NotFound("Bot");
-        await TradingService.Lock(c, accountId);
+        await LockAccount(c, botId);
         return await c.QuerySingleAsync<BotRow>(Select + " WHERE b.id = @botId", new { botId });
     }
 
@@ -229,7 +234,7 @@ public sealed class BotService(Db db, MarketOptions options)
 public sealed class BotRunner(Db db, TradingService trading, CandleStore candles, IMarketData market, TimeProvider clock, ILogger<BotRunner> log) : BackgroundService
 {
     const int History = 500, MaxMissing = 25;
-    static readonly TimeSpan BarWait = TimeSpan.FromMinutes(5);
+    static readonly TimeSpan BarWait = TimeSpan.FromMinutes(5), Silence = TimeSpan.FromMinutes(5), Stuck = TimeSpan.FromMinutes(10);
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -259,9 +264,13 @@ public sealed class BotRunner(Db db, TradingService trading, CandleStore candles
 
     async Task Run(Guid orgId, Guid botId, CancellationToken ct)
     {
+        var silent = TimeSpan.Zero;
         var (bot, role, held, model) = await db.Tenant(orgId, null, async c =>
         {
-            await c.ExecuteAsync("UPDATE bots SET last_heartbeat = now() WHERE id = @botId AND status = 'Running'", new { botId });
+            silent = TimeSpan.FromSeconds(await c.QuerySingleOrDefaultAsync<double?>("""
+                UPDATE bots b SET last_heartbeat = now() FROM (SELECT id, last_heartbeat FROM bots WHERE id = @botId FOR UPDATE) o
+                WHERE b.id = o.id AND b.status = 'Running' RETURNING extract(epoch FROM now() - o.last_heartbeat)::float8
+                """, new { botId }) ?? 0);
             var b = await c.QuerySingleOrDefaultAsync<BotRow>(BotService.Select + " WHERE b.id = @botId AND b.status = 'Running'", new { botId });
             if (b is null) return (null, null, 0m, null);
             return ((BotRow?)b, await c.QuerySingleOrDefaultAsync<string>("SELECT role FROM memberships WHERE org_id = @orgId AND user_id = @StartedBy", new { orgId, b.StartedBy }),
@@ -269,6 +278,13 @@ public sealed class BotRunner(Db db, TradingService trading, CandleStore candles
                 Json.Read<StrategySpec>(b.Spec) is { Kind: StrategyKind.Model } s ? await ModelService.Usable(c, s.ModelId) : null);
         }, ct);
         if (bot is null) return;
+        if (silent > Silence) await db.Tenant(orgId, null, async c =>
+        {
+            var gap = $"The server did not run this bot for {Span(silent)}. It now carries on from the newest bar.";
+            await AlertService.Raise(c, orgId, bot.AccountId, false, gap);
+            await BotService.Event(c, orgId, botId, "Problem", gap);
+            return 0;
+        }, ct);
         // A bot has exactly the rights of the person who started it, checked afresh each time.
         if (role is null || !Permissions.For(role).Contains(Permissions.Trade)) { await Pause(orgId, botId, "Paused because the person who started it can no longer trade.", ct); return; }
 
@@ -277,16 +293,20 @@ public sealed class BotRunner(Db db, TradingService trading, CandleStore candles
         if (spec.Kind == StrategyKind.Model && model is null) { await Pause(orgId, botId, "Paused because its AI model is no longer approved.", ct); return; }
 
         var bar = candles.LatestBar(bot.Granularity);
-        if (bot.LastBar >= bar.UtcDateTime) return;
+        if (bot.LastBar >= bar.UtcDateTime)
+        {
+            if (bot.ProblemSince is not null) await db.Tenant(orgId, null, c => c.ExecuteAsync("UPDATE bots SET problem_since = NULL WHERE id = @botId", new { botId }), ct);
+            return;
+        }
         var set = await candles.Get(bot.Symbol, bot.Granularity, History, ct);
         if (set.Candles.Count == 0 || set.Candles[^1].OpenTime != bar)
         {
             // The provider sends no bar when nothing traded. Wait a while, then skip it instead of deciding on old data.
             if (clock.GetUtcNow() - bar.AddSeconds(bot.Granularity) < BarWait) return;
-            await Done(orgId, bot, bar, "The provider has no data for the latest bar, so it was skipped.", "Problem", ct);
+            await Done(orgId, bot, bar, "The provider has no data for the latest bar, so it was skipped.", "Problem", ct, "no-bar");
             return;
         }
-        if (set.Missing > MaxMissing) { await Done(orgId, bot, bar, $"{set.Missing} of {History} bars are missing, so no decision was made.", "Problem", ct); return; }
+        if (set.Missing > MaxMissing) { await Done(orgId, bot, bar, $"{set.Missing} of {History} bars are missing, so no decision was made.", "Problem", ct, "gaps"); return; }
 
         bool? signal;
         var why = "";
@@ -297,7 +317,7 @@ public sealed class BotRunner(Db db, TradingService trading, CandleStore candles
             why = FormattableString.Invariant($" Model's chance of a rise: {chance:P1}. It buys from {m.BuyAt:P0} and sells below {m.SellBelow:P0}.");
         }
         else signal = spec.Signals(set.Candles)[^1];
-        if (signal is null) { await Done(orgId, bot, bar, "Not enough history for a decision.", "Problem", ct); return; }
+        if (signal is null) { await Done(orgId, bot, bar, "Not enough history for a decision.", "Problem", ct, "history"); return; }
         if (signal.Value == held > 0) { await Done(orgId, bot, bar, (held > 0 ? "Signal is to hold. Position kept." : "Signal is to stay out. Nothing to sell.") + why, null, ct); return; }
 
         var side = signal.Value ? Side.Buy : Side.Sell;
@@ -318,37 +338,55 @@ public sealed class BotRunner(Db db, TradingService trading, CandleStore candles
             var price = PaperBroker.MarketBuyPrice(quote, instrument, CostModel.Paper);
             var spend = Math.Min(bot.Cash * bot.AllocationPct / 100m / (1 + CostModel.Paper.FeeRate), Math.Min(limits.Order, limits.Position)) * 0.995m;
             quantity = Math.Floor(spend / price / instrument.QuantityIncrement) * instrument.QuantityIncrement;
-            if (quantity <= 0) { await Done(orgId, bot, bar, "Not enough cash for the smallest order.", "Problem", ct); return; }
+            if (quantity <= 0) { await Done(orgId, bot, bar, "Not enough cash for the smallest order.", "Problem", ct, "cash"); return; }
         }
         OrderRow order;
         try { order = await trading.PlaceOrder(new(bot.StartedBy!.Value, orgId, role), bot.AccountId, new(clientOrderId, bot.Symbol, side, OrderType.Market, quantity, null), ct, botId); }
         catch (ApiError e) when (e.Code == "BOT_NOT_RUNNING") { return; } // paused while deciding
-        var reasons = string.Join(" ", Json.Read<RiskViolation[]>(order.Reasons).Select(v => v.Message));
+        var violations = Json.Read<RiskViolation[]>(order.Reasons);
+        var reasons = string.Join(" ", violations.Select(v => v.Message));
+        // A loss limit raises its own alert, so a refusal for that reason alone does not add another.
+        var refusal = violations.All(v => v.Code is "MAX_DAILY_LOSS" or "MAX_DRAWDOWN") ? null : "refused";
         await Done(orgId, bot, bar, order.Status == "Filled"
             ? FormattableString.Invariant($"{(side == Side.Buy ? "Bought" : "Sold")} {quantity:0.########} {bot.Symbol} at {order.FillPrice:N2} (simulated).{why}")
-            : $"{side} order refused by the risk engine. {reasons}{why}", order.Status == "Filled" ? "Order" : "Problem", ct);
+            : $"{side} order refused by the risk engine. {reasons}{why}", order.Status == "Filled" ? "Order" : "Problem", ct, order.Status == "Filled" ? null : refusal);
     }
 
-    /// <summary>Finishes a bar. Routine "no change" results only update the note, which keeps the log readable.</summary>
-    Task Done(Guid orgId, BotRow bot, DateTimeOffset bar, string note, string? kind, CancellationToken ct) => db.Tenant(orgId, null, async c =>
+    static string Span(TimeSpan t) => t.TotalHours < 2 ? $"{t.TotalMinutes:0} minutes" : t.TotalDays < 2 ? $"{t.TotalHours:0} hours" : $"{t.TotalDays:0} days";
+
+    /// <summary>
+    /// Finishes a bar. Routine "no change" results only update the note, which keeps the log readable.
+    /// With <paramref name="alert"/>, the note is also an alert, at most once per bot, cause and UTC day.
+    /// </summary>
+    Task Done(Guid orgId, BotRow bot, DateTimeOffset bar, string note, string? kind, CancellationToken ct, string? alert = null) => db.Tenant(orgId, null, async c =>
     {
-        await c.ExecuteAsync("UPDATE bots SET last_bar = @at, note = CASE WHEN status = 'Running' THEN @note ELSE note END WHERE id = @Id", new { at = bar.UtcDateTime, note, bot.Id });
+        await BotService.LockAccount(c, bot.Id);
+        await c.ExecuteAsync("UPDATE bots SET last_bar = @at, problem_since = NULL, note = CASE WHEN status = 'Running' THEN @note ELSE note END WHERE id = @Id", new { at = bar.UtcDateTime, note, bot.Id });
         if (kind is not null) await BotService.Event(c, orgId, bot.Id, kind, note, bar);
+        if (alert is not null) await AlertService.Raise(c, orgId, bot.AccountId, false, note, FormattableString.Invariant($"bot:{bot.Id}:{alert}:{DateTime.UtcNow:yyyy-MM-dd}"));
         return 0;
     }, ct);
 
-    /// <summary>Records a temporary problem once, not on every retry.</summary>
+    /// <summary>Records a temporary problem once, not on every retry. It becomes an alert only if it lasts.</summary>
     Task Problem(Guid orgId, Guid botId, string note, CancellationToken ct) => db.Tenant(orgId, null, async c =>
     {
-        if (await c.ExecuteAsync("UPDATE bots SET note = @note WHERE id = @botId AND status = 'Running' AND note <> @note", new { botId, note }) == 1)
-            await BotService.Event(c, orgId, botId, "Problem", note);
+        await BotService.LockAccount(c, botId);
+        var now = await c.QuerySingleOrDefaultAsync<(bool Changed, double Seconds, DateTime Since, Guid AccountId)?>("""
+            UPDATE bots b SET note = @note, problem_since = coalesce(b.problem_since, now()) FROM (SELECT id, note FROM bots WHERE id = @botId FOR UPDATE) o
+            WHERE b.id = o.id AND b.status = 'Running' RETURNING o.note <> @note, extract(epoch FROM now() - b.problem_since)::float8, b.problem_since, b.account_id
+            """, new { botId, note });
+        if (now is not { } p) return 0;
+        if (p.Changed) await BotService.Event(c, orgId, botId, "Problem", note);
+        if (TimeSpan.FromSeconds(p.Seconds) >= Stuck) await AlertService.Raise(c, orgId, p.AccountId, false, $"The bot has been unable to decide for over {Stuck.TotalMinutes:0} minutes. {note}", $"stuck:{botId}:{p.Since.Ticks}");
         return 0;
     }, ct);
 
     Task Pause(Guid orgId, Guid botId, string reason, CancellationToken ct) => db.Tenant(orgId, null, async c =>
     {
-        if (await c.ExecuteAsync("UPDATE bots SET status = 'Paused', note = @reason WHERE id = @botId AND status = 'Running'", new { botId, reason }) == 1)
+        await BotService.LockAccount(c, botId);
+        if (await c.QuerySingleOrDefaultAsync<Guid?>("UPDATE bots SET status = 'Paused', note = @reason, problem_since = NULL WHERE id = @botId AND status = 'Running' RETURNING account_id", new { botId, reason }) is { } accountId)
         {
+            await AlertService.Raise(c, orgId, accountId, true, reason);
             await BotService.Event(c, orgId, botId, "Problem", reason);
             await Db.Audit(c, orgId, null, "bot.paused_by_system", botId.ToString(), new { reason });
         }

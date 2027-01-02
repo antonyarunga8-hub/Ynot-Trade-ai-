@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { AccountChart } from "@/components/charts";
 import { describe } from "@/components/strategy";
 import { Failed, Field, Loading, Notice, PageHead, Table, useCan } from "@/components/ui";
-import { api, money, num, signed, timeframes, tone, useApi, when, type Account, type Bot, type Strategy } from "@/lib/api";
+import { api, money, num, signed, timeframes, tone, useApi, when, type Account, type Bot, type History, type Strategy } from "@/lib/api";
 
 type Form = { mode: "new" | "edit"; bot?: Bot };
 
@@ -12,6 +13,7 @@ export default function Bots() {
   const can = useCan("trade");
   const [picked, pick] = useState<string | null>(null);
   const [form, setForm] = useState<Form | null>(null);
+  useEffect(() => { pick(new URLSearchParams(location.search).get("bot")); }, []); // a link from an alert names its bot
   const bot = bots.data?.find((b) => b.id === picked) ?? bots.data?.[0];
   const empty = bots.data?.length === 0;
   const open = form ?? (empty && can ? { mode: "new" as const } : null);
@@ -65,10 +67,27 @@ function Detail({ bot: b, changed, copy, edit }: { bot: Bot; changed: () => void
       </dl>
       {account.error && <Failed error={account.error} retry={account.reload} />}
       <p className="small">{describe(b.spec)} on {b.symbol}, {timeframes[b.granularity]} bars, using up to {num(b.allocationPct, 0)}% of cash. Settings version {b.configVersion}. {b.lastBar && `Last bar checked opened ${when(b.lastBar)}. `}Started with {money(b.startingCash)} simulated USD. See its orders in <Link href="/trade" onClick={() => { localStorage.account = b.accountId; }}>Paper trading</Link> and its limits in <Link href="/risk" onClick={() => { localStorage.account = b.accountId; }}>Risk limits</Link>.</p>
+      <Past bot={b} />
       <h3>Activity</h3>
       {events.error && <Failed error={events.error} retry={events.reload} />}
       {events.data && <Table label="Bot activity"><thead><tr><th>Time</th><th>Type</th><th>What happened</th></tr></thead><tbody>{events.data.map((e) => <tr key={e.id}><td style={{ whiteSpace: "nowrap" }}>{when(e.at)}</td><td>{e.kind}</td><td>{e.message}</td></tr>)}</tbody></Table>}
     </section>
+  );
+}
+
+function Past({ bot }: { bot: Bot }) {
+  const { data, error, reload } = useApi<History>(`/paper/accounts/${bot.accountId}/history`, 60_000);
+  const last = data?.points.at(-1);
+  return (
+    <>
+      <h3>Account history</h3>
+      {error && <Failed error={error} retry={reload} />}{!data && !error && <Loading what="account history" />}
+      {data && data.points.length < 4 && <p className="muted">The chart appears about 15 minutes after the bot is created.</p>}
+      {data && last && data.points.length >= 4 && <>
+        <AccountChart points={data.points} start={bot.startingCash} />
+        <p className="small">Simulated. From {when(data.points[0].time)} to {when(last.time)}, the value went from {money(bot.startingCash)} to {money(last.equity)}. The largest drop from a peak was {num(data.maxDrawdownPct, 1)}%. Calculated from the bot&apos;s trades and real closing prices of {timeframes[data.granularity]} bars.{data.missing > 0 && ` ${data.missing} points are left out because the provider has no price for them.`} Chart times are in UTC.</p>
+      </>}
+    </>
   );
 }
 

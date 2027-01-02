@@ -170,7 +170,8 @@ test("team, audit and help work, in the light theme too", async ({ page }) => {
   await page.getByRole("button", { name: "Switch theme" }).click();
   await accessible(page);
   await page.getByRole("link", { name: "Help" }).click();
-  await page.getByRole("link", { name: "Risk limits" }).last().click();
+  await page.getByRole("main").getByRole("link", { name: "Risk limits" }).click(); // the guide, not the page in the menu
+  await expect(page).toHaveURL(/\/help\/risk-limits$/);
   await expect(page.getByRole("heading", { name: "Risk limits", level: 1 })).toBeVisible();
   await accessible(page);
   await snapshot(page, "documentation/in-app-guide.jpg");
@@ -183,7 +184,7 @@ test("team, audit and help work, in the light theme too", async ({ page }) => {
 test("pages fit a phone without sideways scrolling", async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2 });
   await signIn(page);
-  for (const url of ["/markets", "/trade", "/backtests", "/risk", "/strategies", "/models", "/bots", "/team", "/audit", "/help/backtests"]) {
+  for (const url of ["/markets", "/trade", "/backtests", "/risk", "/strategies", "/models", "/bots", "/alerts", "/team", "/audit", "/help/backtests"]) {
     await page.goto(url);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForTimeout(700);
@@ -192,6 +193,33 @@ test("pages fit a phone without sideways scrolling", async ({ browser }) => {
     if (url === "/markets" || url === "/bots") await snapshot(page, `mobile${url}.jpg`);
   }
   await page.close();
+});
+
+test("a paused bot raises an alert that each person can read", async ({ page }) => {
+  // Headless browsers refuse real notifications, so this records what the page asks for.
+  await page.addInitScript(() => {
+    const shown: string[] = [];
+    Object.assign(window, { shown, Notification: class { static permission = "granted"; static requestPermission = async () => "granted"; constructor(title: string, o: { body: string }) { shown.push(`${title}: ${o.body}`); } } });
+  });
+  await signIn(page);
+  await page.getByRole("link", { name: "Alerts" }).click();
+  await page.getByRole("button", { name: "Turn on" }).click();
+  await expect(page.getByText("Browser notifications are on")).toBeVisible();
+  await page.getByRole("link", { name: "Risk limits" }).click();
+  await page.getByLabel("Account").selectOption({ label: "Bot: BTC trend" });
+  await page.getByRole("button", { name: "Stop all trading" }).click();
+  await expect(page.getByText("Kill switch is on", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Alerts 1 new" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { shown: string[] }).shown)).toEqual(["BTC trend: critical alert: Paused by the kill switch."]);
+  await page.getByRole("link", { name: "Alerts 1 new" }).click();
+  await expect(page.getByRole("cell", { name: "Paused by the kill switch." })).toBeVisible();
+  await accessible(page);
+  await snapshot(page, "trading/alerts.jpg");
+  await page.getByRole("button", { name: "Mark all as read" }).click();
+  await expect(page.getByRole("link", { name: "Alerts", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mark all as read" })).toHaveCount(0);
+  await page.getByRole("link", { name: "BTC trend" }).click();
+  await expect(page.getByRole("heading", { name: "BTC trend is paused" })).toBeVisible();
 });
 
 test("the brand is used in every entry point", async ({ page, request }) => {
