@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { guides } from "@/lib/guides";
 
+export const metadata = { title: "Help" };
+
 export default async function Help() {
   const list = await guides();
   return (

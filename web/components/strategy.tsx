@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Field } from "@/components/ui";
 import type { Spec } from "@/lib/api";
 
-export const describe = (s: Spec) => (s.kind === "SmaCross" ? `Averages ${s.fast}/${s.slow}` : `RSI ${s.rsiPeriod}, ${s.rsiBuyBelow}/${s.rsiSellAbove}`);
+export const describe = (s: Spec) => s.kind === "Model" ? "AI model" : (s.kind === "SmaCross" ? `Averages ${s.fast}/${s.slow}` : `RSI ${s.rsiPeriod}, ${s.rsiBuyBelow}/${s.rsiSellAbove}`);
 
 /** Reads the fields below from a submitted form. */
 export const readSpec = (f: Record<string, string>) =>

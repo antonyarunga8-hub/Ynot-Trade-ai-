@@ -144,11 +144,14 @@ public class BotTests(ApiFixture f) : IDisposable
 
     [Fact] public async Task Poor_history_means_no_decision()
     {
-        var u = await f.NewOrg(); f.Market.Path["SOL-USD"] = Rising; f.Market.Gap = t => t.Hour == 3;
+        var u = await f.NewOrg(); f.Market.Path["SOL-USD"] = Rising;
+        // Counted back from now, so the newest bar is always there whatever the time of day.
+        int Ago(DateTimeOffset t) => (DateTimeOffset.UtcNow.Hour - t.Hour + 24) % 24;
+        f.Market.Gap = t => Ago(t) == 6;
         var (id, account) = await Bot(u, "SOL-USD", 900);
         await Tick();
         // 500 quarter-hour bars with one hour a day missing lack about 20, which is allowed. A wider gap is not.
-        f.Market.Path["SOL-USD"] = Rising; f.Market.Gap = t => t.Hour is 3 or 4 or 5;
+        f.Market.Path["SOL-USD"] = Rising; f.Market.Gap = t => Ago(t) is 6 or 7 or 8;
         var (wide, wideAccount) = await Bot(u, "SOL-USD", 300);
         await Tick();
         var missing = (await u.Get($"/api/bots/{wide}/events")).ToString();

@@ -52,9 +52,18 @@ export type Policy = { maxOrderNotional: number; maxPositionNotional: number; ma
 export type Position = { symbol: string; quantity: number; averageCost: number; bid: number | null; marketValue: number | null; unrealizedPnl: number | null; quoteAsOf: string | null };
 export type Account = { id: string; name: string; startingCash: number; cash: number; equity: number | null; dayPnl: number | null; drawdownPct: number | null; exposure: number | null; valuationReliable: boolean; positions: Position[]; risk: { policy: Policy; version: number; updatedAt: string }; assumptions: { feeRate: number; slippageRate: number } };
 export type Order = { id: string; symbol: string; side: string; type: string; quantity: number; limitPrice: number | null; status: string; reasons: { code: string; message: string }[]; fillPrice: number | null; fee: number | null; realizedPnl: number | null; createdAt: string };
-export type Spec = { kind: string; fast: number; slow: number; rsiPeriod: number; rsiBuyBelow: number; rsiSellAbove: number };
+export type Spec = { kind: string; fast: number; slow: number; rsiPeriod: number; rsiBuyBelow: number; rsiSellAbove: number; modelId?: string | null };
 export type Strategy = { id: string; name: string; versions: { id: string; version: number; spec: Spec; createdAt: string }[] };
 export type Bot = { id: string; name: string; accountId: string; strategyVersionId: string; strategyName: string; strategyVersion: number; spec: Spec; symbol: string; granularity: number; allocationPct: number; configVersion: number; status: string; note: string; lastBar: string | null; lastHeartbeat: string | null; startingCash: number; realizedPnl: number; fees: number; closedTrades: number; wins: number; responding: boolean };
+export type Model = {
+  id: string; number: number; kind: string; symbol: string; granularity: number; horizon: number; bars: number; status: string; error: string | null; dataSource: string | null; dataSha256: string | null; missingBars: number | null; trainer: string | null; createdAt: string; retiredAt: string | null;
+  report: null | {
+    attempt: number; pValue: number; requiredPValue: number; logLoss: number; guessLogLoss: number; accuracyPct: number; guessAccuracyPct: number; equity: Point[]; holdEquity: Point[];
+    folds?: { from: string; to: string; trainingRows: number; accuracyPct: number; guessAccuracyPct: number; returnPct: number }[];
+    comparisons: { name: string; returnPct: number; maxDrawdownPct: number; trades: number; fees: number }[]; checks: { name: string; passed: boolean; detail: string }[];
+  };
+};
+export type Point = { time: string; equity: number };
 export type Metrics = { totalReturnPct: number; netProfit: number; buyAndHoldReturnPct: number; maxDrawdownPct: number; sharpe: number | null; sortino: number | null; trades: number; winRatePct: number | null; profitFactor: number | null; expectancy: number | null; averageWin: number | null; averageLoss: number | null; exposurePct: number; totalFees: number };
 export type Segment = { from: string; to: string; bars: number; metrics: Metrics; trades: { entryTime: string; entryPrice: number; exitTime: string; exitPrice: number; pnl: number; fees: number; closedAtEndOfTest: boolean }[]; equity: { time: string; equity: number }[] };
 export type Backtest<R = { inSample: Segment; outOfSample: Segment }> = { id: string; symbol: string; granularity: number; request: { strategy: Spec; feePct: number; halfSpreadPct: number; slippagePct: number; startingCash: number }; result: R; dataSource: string; dataSha256: string; bars: number; missingBars: number; createdAt: string };
@@ -66,4 +75,5 @@ export const num = (v: number | null | undefined, d = 2, unit = "") => (v == nul
 export const qty = (v: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 }).format(v);
 export const when = (s: string) => new Date(s).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 export const tone = (v: number | null | undefined) => (v == null || v === 0 ? "" : v > 0 ? "up" : "down");
+export const modelKinds: Record<string, string> = { Logistic: "Logistic regression", BoostedTrees: "Boosted trees" };
 export const timeframes: Record<number, string> = { 300: "5 min", 900: "15 min", 3600: "1 hour", 21600: "6 hours", 86400: "1 day" };

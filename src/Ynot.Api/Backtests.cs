@@ -29,7 +29,7 @@ public sealed class BacktestService(Db db, CandleStore candles, IMarketData mark
     public async Task<Guid> Run(Actor a, BacktestRequest r, CancellationToken ct)
     {
         if (r.Symbol is null || !options.Symbols.Contains(r.Symbol)) throw ApiError.Invalid("Unknown instrument.");
-        if (r.Strategy is null || !Enum.IsDefined(r.Strategy.Kind)) throw ApiError.Invalid("Choose a strategy.");
+        if (r.Strategy is null || !Enum.IsDefined(r.Strategy.Kind) || r.Strategy.Kind == StrategyKind.Model) throw ApiError.Invalid("Choose a strategy.");
         var errors = r.Strategy.Validate().ToList();
         void Range(string name, decimal v, decimal min, decimal max) { if (v < min || v > max) errors.Add($"{name} must be between {min} and {max}."); }
         Range("Starting cash", r.StartingCash, 100, 10_000_000);

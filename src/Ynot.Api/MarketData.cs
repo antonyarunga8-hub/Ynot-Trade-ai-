@@ -52,7 +52,8 @@ public sealed class CoinbaseMarketData(HttpClient http, ILogger<CoinbaseMarketDa
 
         async Task<Quote> Fetch()
         {
-            using var doc = await Get($"products/{symbol}/ticker", CancellationToken.None);
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var doc = await Get($"products/{symbol}/ticker", CancellationToken.None, limit.Token);
             var r = doc.RootElement;
             return new(symbol, Dec(r, "bid"), Dec(r, "ask"), Dec(r, "price"), r.GetProperty("time").GetDateTimeOffset(), DateTimeOffset.UtcNow, Source, DataStatus.Live);
         }
@@ -69,13 +70,14 @@ public sealed class CoinbaseMarketData(HttpClient http, ILogger<CoinbaseMarketDa
             .OrderBy(c => c.OpenTime).ToList();
     }
 
-    async Task<JsonDocument> Get(string path, CancellationToken ct)
+    async Task<JsonDocument> Get(string path, CancellationToken ct, CancellationToken limit = default)
     {
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, limit);
         try
         {
-            using var response = await http.GetAsync(path, ct);
+            using var response = await http.GetAsync(path, either.Token);
             response.EnsureSuccessStatusCode();
-            var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+            var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(either.Token), cancellationToken: either.Token);
             status = new(Source, "Connected", DateTimeOffset.UtcNow, null);
             return doc;
         }
@@ -119,10 +121,10 @@ public sealed class CandleStore(Db db, IMarketData market, TimeProvider clock)
         return DateTimeOffset.FromUnixTimeSeconds(settled - settled % granularity - granularity);
     }
 
-    public async Task<CandleSet> Get(string symbol, int granularity, int bars, CancellationToken ct)
+    public async Task<CandleSet> Get(string symbol, int granularity, int bars, CancellationToken ct, int max = MaxBars)
     {
         if (!Granularities.Contains(granularity)) throw ApiError.Invalid("Unsupported timeframe.");
-        if (bars is < 50 or > MaxBars) throw ApiError.Invalid($"Request between 50 and {MaxBars} bars.");
+        if (bars < 50 || bars > max) throw ApiError.Invalid($"Request between 50 and {max} bars.");
         var to = LatestBar(granularity).AddSeconds(granularity);
         var from = to.AddSeconds(-(long)bars * granularity);
 

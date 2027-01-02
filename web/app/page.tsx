@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
-import { Field, Notice } from "@/components/ui";
+import { Field, Logo, Notice } from "@/components/ui";
 import { api } from "@/lib/api";
 
 export default function Door() {
@@ -19,11 +19,13 @@ export default function Door() {
   return (
     <main className="door" style={{ padding: 0, maxWidth: "none", gap: 0 }}>
       <div>
+        <Logo />
         <h1>Test a trading idea before it costs you</h1>
         <p style={{ maxWidth: "56ch" }}>Ynot Trade AI pairs real crypto prices with simulated money. Trading with real money is not available.</p>
         <ul style={{ margin: 0, paddingLeft: 20 }}>
           <li>Chart BTC, ETH and SOL with data from Coinbase Exchange.</li>
           <li>Backtest on stored history, with fees, spread and slippage counted.</li>
+          <li>Train AI models and see whether they beat simple rules on unseen prices.</li>
           <li>Paper trade behind risk limits that every order must pass.</li>
         </ul>
         <p className="small">Trading carries a high risk of loss. Nothing here is financial advice.</p>

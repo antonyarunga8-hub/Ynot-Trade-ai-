@@ -1,7 +1,7 @@
 "use client";
 import { CandlestickSeries, ColorType, createChart, HistogramSeries, LineSeries, type IChartApi, type UTCTimestamp } from "lightweight-charts";
 import { useEffect, useRef } from "react";
-import type { CandleSet, Segment } from "@/lib/api";
+import type { CandleSet, Point, Segment } from "@/lib/api";
 
 const at = (iso: string) => (Date.parse(iso) / 1000) as UTCTimestamp;
 
@@ -55,4 +55,12 @@ export function EquityChart({ inSample, outOfSample }: { inSample: Segment; outO
       chart.addSeries(LineSeries, { color: color(name), lineWidth: 2, priceLineVisible: false }).setData(segment.equity.map((p) => ({ time: at(p.time), value: p.equity })));
   }, [inSample, outOfSample]);
   return <div className="chart" ref={ref} role="group" aria-label="Simulated account value over time, in-sample then out-of-sample. The figures are in the table on this page." />;
+}
+
+export function ModelChart({ model, hold }: { model: Point[]; hold: Point[] }) {
+  const ref = useChart((chart, color) => {
+    for (const [points, name] of [[hold, "--muted"], [model, "--sim"]] as const)
+      chart.addSeries(LineSeries, { color: color(name), lineWidth: 2, priceLineVisible: false }).setData(points.map((p) => ({ time: at(p.time), value: p.equity })));
+  }, [model, hold]);
+  return <div className="chart" ref={ref} role="group" aria-label="Simulated account value over the test, for the model and for buy and hold. The figures are in the next table." />;
 }

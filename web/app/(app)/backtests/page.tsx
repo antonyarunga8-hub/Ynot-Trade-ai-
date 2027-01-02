@@ -56,7 +56,7 @@ function Form({ done }: { done: (id: string) => void }) {
         <Field label="Timeframe"><select name="granularity" defaultValue="3600">{Object.entries(timeframes).map(([g, l]) => <option key={g} value={g}>{l}</option>)}</select></Field>
         <Field label="History"><select name="bars" defaultValue="2000">{[500, 1000, 2000, 3000].map((b) => <option key={b} value={b}>{b} bars</option>)}</select></Field>
       </div>
-      {!!saved.data?.length && <Field label="Start from" hint="Fills in the settings of a saved strategy."><select value={from} onChange={(e) => setFrom(e.target.value)}><option value="">New settings</option>{saved.data.flatMap((x) => x.versions.map((v) => <option key={v.id} value={v.id}>{x.name} version {v.version}</option>))}</select></Field>}
+      {!!saved.data?.length && <Field label="Start from" hint="Fills in the settings of a saved strategy."><select value={from} onChange={(e) => setFrom(e.target.value)}><option value="">New settings</option>{saved.data.flatMap((x) => x.versions.filter((v) => v.spec.kind !== "Model").map((v) => <option key={v.id} value={v.id}>{x.name} version {v.version}</option>))}</select></Field>}
       <StrategyFields key={from} initial={saved.data?.flatMap((x) => x.versions).find((v) => v.id === from)?.spec} />
       <h3>Costs per trade side</h3>
       {n("feePct", "Fee %", 0.6, "0.001")}
