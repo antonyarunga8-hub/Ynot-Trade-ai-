@@ -23,7 +23,7 @@ services.AddSingleton(new MarketOptions(["BTC-USD", "ETH-USD", "SOL-USD"]));
 services.AddHttpClient("coinbase", c =>
 {
     c.BaseAddress = new("https://api.exchange.coinbase.com/");
-    c.Timeout = TimeSpan.FromSeconds(10);
+    c.Timeout = TimeSpan.FromSeconds(30); // history can be slow; quotes have a shorter limit of their own
     c.DefaultRequestHeaders.UserAgent.ParseAdd("market-data-client/1.0");
 });
 services.AddSingleton<IMarketData>(sp => new CoinbaseMarketData(sp.GetRequiredService<IHttpClientFactory>().CreateClient("coinbase"), sp.GetRequiredService<ILogger<CoinbaseMarketData>>()));

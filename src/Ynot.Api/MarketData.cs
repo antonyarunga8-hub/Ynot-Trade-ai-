@@ -52,7 +52,8 @@ public sealed class CoinbaseMarketData(HttpClient http, ILogger<CoinbaseMarketDa
 
         async Task<Quote> Fetch()
         {
-            using var doc = await Get($"products/{symbol}/ticker", CancellationToken.None);
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var doc = await Get($"products/{symbol}/ticker", CancellationToken.None, limit.Token);
             var r = doc.RootElement;
             return new(symbol, Dec(r, "bid"), Dec(r, "ask"), Dec(r, "price"), r.GetProperty("time").GetDateTimeOffset(), DateTimeOffset.UtcNow, Source, DataStatus.Live);
         }
@@ -69,13 +70,14 @@ public sealed class CoinbaseMarketData(HttpClient http, ILogger<CoinbaseMarketDa
             .OrderBy(c => c.OpenTime).ToList();
     }
 
-    async Task<JsonDocument> Get(string path, CancellationToken ct)
+    async Task<JsonDocument> Get(string path, CancellationToken ct, CancellationToken limit = default)
     {
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, limit);
         try
         {
-            using var response = await http.GetAsync(path, ct);
+            using var response = await http.GetAsync(path, either.Token);
             response.EnsureSuccessStatusCode();
-            var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+            var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(either.Token), cancellationToken: either.Token);
             status = new(Source, "Connected", DateTimeOffset.UtcNow, null);
             return doc;
         }
