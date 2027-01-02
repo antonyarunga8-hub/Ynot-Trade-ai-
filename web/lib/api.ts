@@ -65,6 +65,12 @@ export type Model = {
     comparisons: { name: string; returnPct: number; maxDrawdownPct: number; trades: number; fees: number }[]; checks: { name: string; passed: boolean; detail: string }[];
   };
 };
+export type Progress = { status: "Passed" | "Open" | "Locked"; attempts: { attempt: number; score: number; total: number; passed: boolean; at: string }[]; revise: string[] };
+export type AcademyOverview = { lessons: { slug: string; title: string; level: number; minutes: number; progress: Progress }[]; practical: Progress };
+export type LessonPage = { slug: string; title: string; version: number; body: string; attempt: number; passMark: number; progress: Progress; questions: { text: string; options: string[] | null; unit: string | null }[] | null };
+export type Marked = { score: number; total: number; passed: boolean; revise: string[]; results: { right: boolean; explanation: string; section: string }[] };
+export type PracticalPage = { progress: Progress; accounts: { id: string; name: string }[]; riskPct: number; stopPct: number };
+export type PracticalMarked = { passed: boolean; symbol: string; quantity: number; soldAt: string; checks: { name: string; passed: boolean; detail: string }[] };
 export type Point = { time: string; equity: number };
 export type Metrics = { totalReturnPct: number; netProfit: number; buyAndHoldReturnPct: number; maxDrawdownPct: number; sharpe: number | null; sortino: number | null; trades: number; winRatePct: number | null; profitFactor: number | null; expectancy: number | null; averageWin: number | null; averageLoss: number | null; exposurePct: number; totalFees: number };
 export type Segment = { from: string; to: string; bars: number; metrics: Metrics; trades: { entryTime: string; entryPrice: number; exitTime: string; exitPrice: number; pnl: number; fees: number; closedAtEndOfTest: boolean }[]; equity: { time: string; equity: number }[] };
