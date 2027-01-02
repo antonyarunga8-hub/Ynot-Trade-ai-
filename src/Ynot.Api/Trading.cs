@@ -290,6 +290,7 @@ public sealed class TradingService(Db db, IMarketData market, MarketOptions opti
         var day = now.UtcDateTime.ToString("yyyy-MM-dd"); // text, so the database time zone cannot shift it
         await c.ExecuteAsync("INSERT INTO account_days (org_id, account_id, day, opening_equity) VALUES (@orgId, @accountId, @day::date, @equity) ON CONFLICT DO NOTHING", new { orgId, accountId, day, equity });
         var opening = await c.QuerySingleAsync<decimal>("SELECT opening_equity FROM account_days WHERE account_id = @accountId AND day = @day::date", new { accountId, day });
+        await AlertService.CheckLimits(c, orgId, accountId, policy.Policy, equity, peak, opening, day);
         return new(account, policy, positions, equity, exposure, peak, opening, true);
     }
 
@@ -343,7 +344,7 @@ public sealed class PaperMonitor(Db db, TradingService trading, ILogger<PaperMon
         foreach (var (orgId, orderId) in (await db.Shared(c => c.QueryAsync<(Guid, Guid)>("SELECT org_id, order_id FROM open_order_refs()"), ct)).ToList())
             await Guard(() => trading.TryFillOpenOrder(orgId, orderId, ct), "order", orderId);
         if (!revalue) return;
-        foreach (var (orgId, accountId) in (await db.Shared(c => c.QueryAsync<(Guid, Guid)>("SELECT org_id, account_id FROM invested_account_refs()"), ct)).ToList())
+        foreach (var (orgId, accountId) in (await db.Shared(c => c.QueryAsync<(Guid, Guid)>("SELECT org_id, account_id FROM accounts_to_value()"), ct)).ToList())
             await Guard(() => trading.Revalue(orgId, accountId, ct), "account", accountId);
     }
 
