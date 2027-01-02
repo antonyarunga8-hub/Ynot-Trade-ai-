@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../Ynot.Domain/Ynot.Domain.csproj" />
     <EmbeddedResource Include="Migrations/*.sql" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../docs/academy/*.md" Exclude="../../docs/academy/README.md" LogicalName="academy/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.100" />

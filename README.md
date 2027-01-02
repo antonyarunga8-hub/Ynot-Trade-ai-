@@ -13,7 +13,7 @@
 
 <p align="center"><a href="docs/screenshots/README.md">Product tour</a> · <a href="#getting-started">Getting started</a> · <a href="docs/user-guides/README.md">User guides</a> · <a href="docs/architecture.md">Architecture</a> · <a href="docs/roadmap.md">Roadmap</a></p>
 
-**Version 0.5, early development.** Prices are real and money is simulated. The app cannot place real orders. So far, no AI model has passed its checks on real prices, so none may trade.
+**Version 0.6, early development.** Prices are real and money is simulated. The app cannot place real orders. So far, no AI model has passed its checks on real prices, so none may trade.
 
 ![Markets page with a live Bitcoin price, indicators and a candlestick chart](assets/screenshots/market-research/markets.jpg)
 
@@ -38,7 +38,7 @@ The goal is one platform for trading, research, education and running a trading 
 | AI models | Working | Two model types, walk-forward tests, six approval checks |
 | Organizations | In progress | Sign-in, invitations, five roles, audit log. No password reset or MFA yet. |
 | Stocks, ETFs, forex, commodities | Planned | Needs data provider accounts |
-| Trading Academy, levels 0 to 7 | Planned | |
+| Trading Academy | First course working | Four lessons on risk, costs and position size, server-marked checks and a practical on paper trades. Levels 0 to 7, certificates and the tutor are planned. |
 | CRM, CMS, AI marketing | Planned | |
 | Security operations, business analytics | Planned | |
 | Subscriptions and billing | Planned | Needs a payment provider account |
@@ -157,9 +157,9 @@ Read the [full list and known gaps](docs/security.md) before letting anyone outs
 
 | Command | What it covers |
 | --- | --- |
-| `dotnet test --solution Ynot.slnx` | 124 domain and API tests, against real PostgreSQL with synthetic prices |
+| `dotnet test --solution Ynot.slnx` | 133 domain and API tests, against real PostgreSQL with synthetic prices |
 | `ml/.venv/Scripts/python -m pytest ml` | 6 trainer tests |
-| `npm --prefix web run e2e` | 12 browser tests with live prices, including accessibility. Needs internet and the trainer set up. |
+| `npm --prefix web run e2e` | 13 browser tests with live prices, including accessibility. Needs internet and the trainer set up. |
 | `node scripts/check-docs.mjs` | Guides, links, logo files and screenshots |
 
 CI runs all of these except the browser tests, which depend on live prices. Set `SNAPSHOTS=1` during the browser tests to retake the screenshots.
@@ -172,7 +172,7 @@ CI runs all of these except the browser tests, which depend on live prices. Set 
 - [Brand guidelines](docs/branding/BRAND_GUIDELINES.md)
 - [First repository audit](docs/audit.md)
 
-The Academy curriculum will be added when the Academy is built.
+The [Academy lessons](docs/academy/README.md) are plain files that you can also read here.
 
 ## Deployment
 
@@ -180,7 +180,7 @@ The app is not deployed anywhere, and there are no containers or hosting scripts
 
 ## Roadmap
 
-Next are the first Trading Academy lessons. The [roadmap](docs/roadmap.md) shows all phases and what each still needs.
+Next are stop orders in paper trading, which the lessons already teach by hand. The [roadmap](docs/roadmap.md) shows all phases and what each still needs.
 
 ## Contributing
 

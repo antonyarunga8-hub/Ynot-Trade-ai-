@@ -41,13 +41,15 @@ flowchart LR
 
 **The database isolates tenants.** The API connects as a role that does not own the tables. Row-level security returns nothing until a transaction names its organization. Five narrow functions are the only cross-tenant reads. Four list work for the background services and one looks up an invitation by its hash.
 
-**History is append-only.** The API role may insert into the audit log, executions, backtests, strategy versions, bot events and alerts, but has no right to update or delete them.
+**History is append-only.** The API role may insert into the audit log, executions, backtests, strategy versions, bot events, alerts and Academy attempts, but has no right to update or delete them.
 
 **Money uses decimals.** Amounts are `decimal` in C# and `numeric(38,18)` in PostgreSQL. Only the Sharpe and Sortino ratios use floating point. The browser receives JSON numbers for display and does no accounting.
 
 **Bots are ordinary customers of the trading service.** Each owns one paper account. The runner makes one decision per closed bar, and its order ID is fixed by bot, bar and side, so a crash or restart cannot repeat an order. Pausing takes the same account lock as ordering, so no order can follow a pause. A bot acts with the current rights of whoever started it. All state is in the database.
 
 **Alerts are saved with the event they describe.** Both are written in one transaction. A unique key stops a lasting condition from repeating itself. Loss alerts use the same figures as the risk engine, at the moment it values the account. Read marks are kept per person.
+
+**Academy checks are marked on the server.** Lesson texts are files in `docs/academy`, built into the API. Questions come from a seed made of the learner, lesson, version and attempt, so the server can mark them without storing them. The page gets answers only after marking. Progress is worked out from the attempts, and row-level security shows them only to the learner. The practical is marked from executions of paper orders that the learner placed.
 
 **Account history is calculated, not stored.** It is rebuilt from executions and stored closing prices, so it has no gaps from downtime and always agrees with the trades. A time without a price is left out and counted.
 

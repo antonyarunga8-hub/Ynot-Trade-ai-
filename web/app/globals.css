@@ -53,6 +53,11 @@ main.door { align-content: stretch; } .door { min-height: 100vh; display: grid; 
 .door > * { padding: clamp(24px, 6vw, 88px); display: grid; align-content: center; gap: 20px; }
 .door section { background: var(--panel); } .door h1 { font-size: clamp(34px, 5vw, 58px); font-stretch: 80%; max-width: 14ch; text-wrap: balance; } .door form { display: grid; gap: 14px; max-width: 400px; width: 100%; } .door li { margin-bottom: 8px; max-width: 56ch; }
 .guide { max-width: 76ch; } .guide > * + * { margin-top: 14px; } .guide h2 { margin-top: 32px; } .guide img { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; } .guide table { display: block; overflow-x: auto; }
+.guide blockquote { margin-inline: 0; margin-bottom: 0; padding: 10px 14px; background: var(--raised); border-radius: 6px; } .guide h2 { scroll-margin-top: 16px; } .guide > h2:first-child { margin-top: 0; }
+.steps { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; } .steps li > :last-child { min-width: 170px; }
+progress { appearance: none; width: 100%; max-width: 420px; height: 10px; border: 0; border-radius: 5px; overflow: hidden; background: var(--raised); } progress::-webkit-progress-bar { background: var(--raised); } progress::-webkit-progress-value { background: var(--brand); } progress::-moz-progress-bar { background: var(--brand); }
+fieldset { border: 0; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; } legend { padding: 0; margin-bottom: 6px; font-weight: 600; } input.short { width: 140px; }
+.option { display: flex; gap: 10px; align-items: center; min-height: 32px; cursor: pointer; } .option input { width: 18px; min-height: 18px; flex: none; margin: 0; accent-color: var(--brand); }
 @media (max-width: 860px) {
   .shell, .two, .door { grid-template-columns: minmax(0, 1fr); } .door { min-height: 0; }
   .rail { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 16px; } .brand { padding: 0; }

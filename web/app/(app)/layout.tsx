@@ -5,7 +5,7 @@ import { useEffect, type ReactNode } from "react";
 import { AlertsContext, Failed, Loading, Logo, MeContext } from "@/components/ui";
 import { api, useApi, type Alerts, type Me, type Status } from "@/lib/api";
 
-const pages = [["/markets", "Markets"], ["/trade", "Paper trading"], ["/backtests", "Backtests"], ["/strategies", "Strategies"], ["/models", "AI models"], ["/bots", "Bots"], ["/alerts", "Alerts"], ["/risk", "Risk limits"], ["/team", "Team", "org.manage"], ["/audit", "Audit log", "audit.read"], ["/help", "Help"]];
+const pages = [["/markets", "Markets"], ["/trade", "Paper trading"], ["/backtests", "Backtests"], ["/strategies", "Strategies"], ["/models", "AI models"], ["/bots", "Bots"], ["/alerts", "Alerts"], ["/risk", "Risk limits"], ["/academy", "Academy"], ["/team", "Team", "org.manage"], ["/audit", "Audit log", "audit.read"], ["/help", "Help"]];
 const states: Record<string, string> = { NotContacted: "not contacted yet", Connected: "connected", ProviderUnavailable: "unavailable" };
 
 /** Shows each new alert once per browser, and only if the person turned notifications on. */

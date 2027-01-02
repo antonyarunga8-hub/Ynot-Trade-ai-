@@ -7,6 +7,7 @@ The same guides appear in the app under **Help**. Every guide covers one page an
 | Start here | [Getting started](getting-started.md) |
 | Account, security and administration | [Team and security](team-and-security.md) |
 | Market research | [Markets](markets.md) |
+| Learning | [Trading Academy](academy.md) |
 | Trading | [Paper trading](paper-trading.md), [Bots](bots.md), [Alerts](alerts.md) |
 | Risk management | [Risk limits](risk-limits.md) |
 | Strategy and AI research | [Backtests](backtests.md), [Strategies](strategies.md), [AI models](ai-models.md) |

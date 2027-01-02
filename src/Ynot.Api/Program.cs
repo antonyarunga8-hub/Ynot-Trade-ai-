@@ -29,7 +29,7 @@ services.AddHttpClient("coinbase", c =>
 services.AddSingleton<IMarketData>(sp => new CoinbaseMarketData(sp.GetRequiredService<IHttpClientFactory>().CreateClient("coinbase"), sp.GetRequiredService<ILogger<CoinbaseMarketData>>()));
 services.AddSingleton<PaperMonitor>();
 services.AddHostedService(sp => sp.GetRequiredService<PaperMonitor>());
-services.AddSingleton(TimeProvider.System).AddSingleton<BotService>().AddSingleton<AlertService>().AddSingleton<HistoryService>().AddSingleton<BotRunner>();
+services.AddSingleton(TimeProvider.System).AddSingleton<BotService>().AddSingleton<AlertService>().AddSingleton<HistoryService>().AddSingleton<AcademyService>().AddSingleton<BotRunner>();
 services.AddHostedService(sp => sp.GetRequiredService<BotRunner>());
 services.AddHttpClient("trainer", c =>
 {
@@ -176,6 +176,14 @@ foreach (var (action, status) in new[] { ("start", "Running"), ("pause", "Paused
 
 api.MapGet("/alerts", (int? take, ClaimsPrincipal p, AlertService s, CancellationToken ct) => s.List(p.Actor(), take ?? 100, ct));
 api.MapPost("/alerts/read", async (ReadAlertsRequest r, ClaimsPrincipal p, AlertService s, CancellationToken ct) => { await s.MarkRead(p.Actor(), r.UpTo, ct); return Results.NoContent(); });
+
+// Every role can learn. Progress is private to each person.
+var academy = api.MapGroup("/academy");
+academy.MapGet("/", (ClaimsPrincipal p, AcademyService s, CancellationToken ct) => s.Overview(p.Actor(), ct));
+academy.MapGet("/lessons/{slug}", (string slug, ClaimsPrincipal p, AcademyService s, CancellationToken ct) => s.Get(p.Actor(), slug, ct));
+academy.MapPost("/lessons/{slug}/check", (string slug, CheckRequest r, ClaimsPrincipal p, AcademyService s, CancellationToken ct) => s.Check(p.Actor(), slug, r, ct));
+academy.MapGet("/practical", (ClaimsPrincipal p, AcademyService s, CancellationToken ct) => s.GetPractical(p.Actor(), ct));
+academy.MapPost("/practical", (PracticalRequest r, ClaimsPrincipal p, AcademyService s, CancellationToken ct) => s.CheckPractical(p.Actor(), r, ct)).RequireAuthorization(Permissions.Trade);
 
 var models = api.MapGroup("/models");
 models.MapGet("/", (ClaimsPrincipal p, ModelService m, CancellationToken ct) => m.List(p.Actor(), ct));

@@ -155,6 +155,84 @@ test("the kill switch cancels open orders and blocks trading", async ({ page }) 
   await snapshot(page, "trading/order-refused.jpg");
 });
 
+/** Answers a question from its text alone, as a learner would. */
+const known = ["The idea has not failed yet, but it may still lose real money", "A large order moving the price against you", "Accepting a high chance of loss for the chance of a large gain", "Spare money you could lose completely without hardship", "False", "It is a sign of a scam",
+  "Share nothing and contact the company through its own website", "The ask", "It protects the price, but may never fill", "New buys are refused, and the Bitcoin is kept until you sell it", "Account B", "It gets smaller", "About 3%, plus costs"];
+function solve(text: string) {
+  const n = (text.replace(/^\d+\. /, "").match(/\d[\d,]*(\.\d+)?/g) ?? []).map((x) => Number(x.replaceAll(",", "")));
+  const v = text.includes("The bid is") ? ((n[1] - n[0]) / n[1]) * 100 : text.includes("in fees in total") ? ((n[1] + n[2]) * n[0]) / 100 : text.includes("break even") ? ((1 + n[0] / 100) / (1 - n[0] / 100) - 1) * 100
+    : text.includes("An account loses") ? (n[0] / (100 - n[0])) * 100 : text.includes("its drawdown") ? ((n[1] - n[2]) / n[1]) * 100 : text.includes("in a row") ? n[0] * (1 - n[1] / 100) ** n[2]
+    : text.includes("may one trade lose") ? (n[0] * n[1]) / 100 : text.includes("how many units") ? n[0] / (n[1] - n[2]) : text.includes("largest position") ? n[0] / (n[1] / 100) : NaN;
+  expect(v, text).not.toBeNaN();
+  return String(Number(v.toFixed(2)));
+}
+async function answer(page: Page, right = true) {
+  await expect(page.locator("fieldset")).toHaveCount(5);
+  for (const q of await page.locator("fieldset").all()) {
+    const options = await q.locator(".option").allInnerTexts();
+    if (!options.length) await q.getByRole("textbox").fill(right ? solve(await q.locator("legend").innerText()) : "0");
+    else await q.getByRole("radio").nth(options.findIndex((o) => known.includes(o.trim()) === right)).check();
+  }
+  await page.getByRole("button", { name: "Check my answers" }).click();
+}
+
+test("the Academy course is taken from the first lesson to the practical", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Academy" }).click();
+  await expect(page.getByText("0 of 5 steps passed.")).toBeVisible();
+  await expect(page.getByText("Check locked")).toHaveCount(4);
+  await page.getByRole("link", { name: "What a trade really costs" }).click();
+  await expect(page.getByText("This check opens when you pass the one before it.")).toBeVisible();
+  await page.goto("/academy/before-you-trade");
+  await answer(page, false);
+  await expect(page.getByText(/^0 of 5 right\. Not passed yet\. Revise: /)).toBeVisible();
+  await accessible(page);
+  await page.getByText(/^0 of 5 right\./).scrollIntoViewIfNeeded();
+  await snapshot(page, "academy/check-result.jpg");
+  await page.getByRole("link", { name: "All lessons" }).first().click();
+  await expect(page.getByText("Revise first:")).toBeVisible();
+  const passed: string[] = [];
+  for (const title of ["Before you trade", "What a trade really costs", "Losses and drawdown", "Position sizing"]) {
+    await page.getByRole("heading", { name: title }).getByRole("link").click();
+    await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+    if (title === "Position sizing") { await accessible(page); await snapshot(page, "academy/lesson.jpg"); }
+    await answer(page);
+    await expect(page.getByText("5 of 5 right. You passed")).toBeVisible();
+    passed.push(title);
+    await page.getByRole("link", { name: "All lessons" }).first().click();
+    await expect(page.getByText(`${passed.length} of 5 steps passed.`)).toBeVisible();
+  }
+  await accessible(page);
+  await snapshot(page, "academy/overview.jpg");
+
+  // The practical, with a real paper trade at live prices in its own account.
+  const { id } = await (await page.request.post("/api/paper/accounts", { headers: { "X-Ynot-Request": "1" }, data: { name: "Academy practice", startingCash: 10000 } })).json();
+  await page.getByRole("link", { name: "Paper trading" }).click();
+  await page.getByLabel("Account").selectOption(id);
+  const ask = Number((await page.getByText(/^Bid .*, ask /).innerText()).split("ask ")[1].replaceAll(",", ""));
+  const quantity = (Math.floor((990 / ask) * 1e6) / 1e6).toFixed(6);
+  for (const side of ["Buy", "Sell"]) {
+    await page.getByRole("button", { name: side, exact: true }).click();
+    await page.getByLabel(/^Quantity/).fill(quantity);
+    await page.getByRole("button", { name: `Place paper ${side.toLowerCase()} order` }).click();
+    await expect(page.getByRole("cell", { name: new RegExp(`^${side} `) })).toBeVisible();
+    await expect(page.getByText(/Simulated fill at/)).toBeVisible();
+  }
+  const cells = async (side: string) => (await page.getByRole("row").filter({ hasText: `${side} ${Number(quantity)}` }).getByRole("cell").allInnerTexts()).map((c) => Number(c.replaceAll(",", "")));
+  const [buy, sell] = [await cells("Buy"), await cells("Sell")];
+  await page.goto("/academy/practical");
+  await page.getByLabel("Account you traded in").selectOption(id);
+  await page.getByLabel("Total fees (USD)").fill((buy[4] + sell[4]).toFixed(2));
+  await page.getByLabel("Result from the price alone (USD)").fill(((sell[3] - buy[3]) * Number(quantity)).toFixed(2));
+  await page.getByRole("button", { name: "Check my trade" }).click();
+  await expect(page.getByText(/^Passed\. Marked from your BTC-USD trade/)).toBeVisible();
+  await accessible(page);
+  await page.getByText(/^Passed\. Marked from/).scrollIntoViewIfNeeded();
+  await snapshot(page, "academy/practical.jpg");
+  await page.getByRole("link", { name: "All lessons" }).click();
+  await expect(page.getByText("You have finished this course.")).toBeVisible();
+});
+
 test("team, audit and help work, in the light theme too", async ({ page }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Team" }).click();
@@ -184,7 +262,7 @@ test("team, audit and help work, in the light theme too", async ({ page }) => {
 test("pages fit a phone without sideways scrolling", async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2 });
   await signIn(page);
-  for (const url of ["/markets", "/trade", "/backtests", "/risk", "/strategies", "/models", "/bots", "/alerts", "/team", "/audit", "/help/backtests"]) {
+  for (const url of ["/markets", "/trade", "/backtests", "/risk", "/strategies", "/models", "/bots", "/alerts", "/academy", "/academy/trading-costs", "/academy/practical", "/team", "/audit", "/help/backtests"]) {
     await page.goto(url);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForTimeout(700);

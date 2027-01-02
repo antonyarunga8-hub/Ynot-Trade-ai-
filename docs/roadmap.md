@@ -11,7 +11,7 @@ Combines the phases from the three project briefs. A phase counts as done only w
 | 5. Paper trading and risk | Mostly done | Market and limit orders, accounting, limits, kill switch, loss alerts | Stop orders, order changes, partial fills |
 | 6. AI research | Partly done | Two model types, walk-forward tests, six approval checks, model register | Drift checks, more data than price and volume, assistant |
 | 7. Trading bots | Mostly done, paper only | Lifecycle, heartbeat, retries, one order per bar, activity log, alerts, account history | Email alerts, running several servers |
-| 8. Trading Academy | Not started | | Lessons, assessments, levels 0 to 7, tutor, certificates |
+| 8. Trading Academy | Partly done | One course: four lessons, server-marked checks, unlocking in order, revision links, a practical on paper trades | Most topics of levels 0 to 7, expert review, tutor, certificates, reports for instructors |
 | 9. CRM | Not started | | Leads, pipeline, tasks |
 | 10. CMS and marketing | Not started | | Editor, approvals, six-month calendar, agents |
 | 11. Security operations | Not started | | Event monitoring, incidents, vulnerability register |
@@ -22,7 +22,7 @@ Combines the phases from the three project briefs. A phase counts as done only w
 
 ## Suggested next step
 
-The first Trading Academy lessons: risk, position sizing and costs, with exercises on the paper trading pages that already exist.
+Stop orders for paper trading. The position sizing lesson teaches a stop price, but learners must still sell by hand. After that, a course on order types and charts (level 2).
 
 None of the first five models trained on real prices passed the checks. More complex models on the same data are unlikely to change that. New kinds of data are a better bet.
 
