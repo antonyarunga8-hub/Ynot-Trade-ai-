@@ -5,6 +5,8 @@ import { art, box } from "@/components/logo-art";
 import type { ApiError, Me } from "@/lib/api";
 
 export const MeContext = createContext<Me | null>(null);
+/** Refreshes the unread count in the menu. */
+export const AlertsContext = createContext<() => void>(() => {});
 export const useMe = () => useContext(MeContext)!;
 export const useCan = (permission: string) => useMe().permissions.includes(permission);
 

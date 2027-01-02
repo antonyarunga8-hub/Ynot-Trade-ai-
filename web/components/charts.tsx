@@ -3,7 +3,7 @@ import { CandlestickSeries, ColorType, createChart, HistogramSeries, LineSeries,
 import { useEffect, useRef } from "react";
 import type { CandleSet, Point, Segment } from "@/lib/api";
 
-const at = (iso: string) => (Date.parse(iso) / 1000) as UTCTimestamp;
+const at = (iso: string) => Math.floor(Date.parse(iso) / 1000) as UTCTimestamp;
 
 function useChart(draw: (chart: IChartApi, color: (name: string) => string) => void, deps: unknown[]) {
   const ref = useRef<HTMLDivElement>(null);
@@ -55,6 +55,15 @@ export function EquityChart({ inSample, outOfSample }: { inSample: Segment; outO
       chart.addSeries(LineSeries, { color: color(name), lineWidth: 2, priceLineVisible: false }).setData(segment.equity.map((p) => ({ time: at(p.time), value: p.equity })));
   }, [inSample, outOfSample]);
   return <div className="chart" ref={ref} role="group" aria-label="Simulated account value over time, in-sample then out-of-sample. The figures are in the table on this page." />;
+}
+
+export function AccountChart({ points, start }: { points: Point[]; start: number }) {
+  const ref = useChart((chart, color) => {
+    const line = chart.addSeries(LineSeries, { color: color("--sim"), lineWidth: 2, priceLineVisible: false });
+    line.setData(points.map((p) => ({ time: at(p.time), value: p.equity })));
+    line.createPriceLine({ price: start, color: color("--muted"), lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "Start" });
+  }, [points, start]);
+  return <div className="chart" ref={ref} role="group" aria-label="Simulated account value over time. The main figures are next to this chart." />;
 }
 
 export function ModelChart({ model, hold }: { model: Point[]; hold: Point[] }) {
