@@ -2,7 +2,7 @@
 
 See problems with your bots and paper accounts without watching every page.
 
-*Applies to version 0.5. Last reviewed 2 January 2027.*
+*Applies to version 0.6. Last reviewed 2 January 2027.*
 
 ## Who this is for
 
@@ -21,7 +21,7 @@ Alerts need no setup. They start as soon as you have a bot or a paper account th
 
 ![Alerts page with one new critical alert about a bot that the kill switch paused](../../assets/screenshots/trading/alerts.jpg)
 
-*Captured from version 0.5 running with live Coinbase Exchange prices and a test account.*
+*Captured from version 0.6 running with live Coinbase Exchange prices and a test account.*
 
 ## Controls
 

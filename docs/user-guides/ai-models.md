@@ -2,7 +2,7 @@
 
 Train a model to estimate whether the price will rise, and see whether it holds up on prices it has never seen.
 
-*Applies to version 0.5. Last reviewed 2 January 2027.*
+*Applies to version 0.6. Last reviewed 2 January 2027.*
 
 ## Who this is for
 
@@ -21,7 +21,7 @@ Read the backtests guide first. Expect most models to fail. Short-term prices ar
 
 ![AI models page showing a trained model's verdict, its checks and the training form](../../assets/screenshots/ai-research/ai-models.jpg)
 
-*A model trained and judged on real prices. Captured from version 0.5 running with Coinbase Exchange prices and a test account.*
+*A model trained and judged on real prices. Captured from version 0.6 running with Coinbase Exchange prices and a test account.*
 
 ## Controls
 

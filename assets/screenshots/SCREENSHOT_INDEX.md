@@ -2,10 +2,14 @@
 
 Every image here comes from the running app. The browser tests took all but one. The exception, `trading/bot-history.jpg`, shows a test bot that traded live prices for about an hour, because a test is too short to build up a history. It was captured from commit `078625c`. Prices are live or historical data from Coinbase Exchange. Money is simulated, and the people and organization are test accounts.
 
-All other images were captured on 2 January 2027 from commit `92dbac6`, version 0.5. Each was then checked by eye for errors and private data.
+All other images were captured on 2 January 2027 from commit `c3fa44f`, version 0.6. Each was then checked by eye for errors and private data.
 
 | File | Feature | Shows | In README |
 | --- | --- | --- | --- |
+| [academy/overview.jpg](academy/overview.jpg) | Trading Academy | Four lessons passed by the test account, practical still open | No |
+| [academy/lesson.jpg](academy/lesson.jpg) | Trading Academy | The position sizing lesson | No |
+| [academy/check-result.jpg](academy/check-result.jpg) | Trading Academy | A failed check with explanations and revision links | No |
+| [academy/practical.jpg](academy/practical.jpg) | Trading Academy | A practical marked from a finished paper trade | No |
 | [administration/audit-log.jpg](administration/audit-log.jpg) | Audit log | Who did what and when, with details | No |
 | [administration/team.jpg](administration/team.jpg) | Team | Invitation form and member list | No |
 | [ai-research/ai-models.jpg](ai-research/ai-models.jpg) | AI models | A model trained on real prices, its verdict and six checks | Yes |
