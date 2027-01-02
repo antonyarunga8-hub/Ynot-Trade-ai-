@@ -107,6 +107,18 @@ public class AlertTests(ApiFixture f) : IDisposable
         Assert.Contains("MAX_DAILY_LOSS", (await u.Order(account, "Buy", 1, symbol: "ETH-USD")).ToString());
     }
 
+    [Fact] public async Task Recovering_from_a_reached_limit_raises_no_late_warning()
+    {
+        var u = await f.NewOrg(); var account = await u.NewAccount();
+        await Limits(u, account, dailyLoss: 100, drawdown: 1); // about 1% of 10,000, so both limits move together
+        await u.Order(account, "Buy", 100, symbol: "ETH-USD");
+        f.Market.Ask["ETH-USD"] = 8m; await Watch();
+        f.Market.Ask["ETH-USD"] = 9.3m; await Watch();
+        Assert.Equal(["Critical", "Critical"], (await Alerts(u)).Items.Select(x => x.S("severity")));
+        // Buying works again, as the alert says.
+        Assert.Equal("Filled", (await u.Order(account, "Buy", 1, symbol: "ETH-USD")).S("status"));
+    }
+
     [Fact] public async Task A_loss_taken_by_selling_everything_is_still_noticed()
     {
         var u = await f.NewOrg(); var account = await u.NewAccount();

@@ -170,7 +170,8 @@ test("team, audit and help work, in the light theme too", async ({ page }) => {
   await page.getByRole("button", { name: "Switch theme" }).click();
   await accessible(page);
   await page.getByRole("link", { name: "Help" }).click();
-  await page.getByRole("link", { name: "Risk limits" }).last().click();
+  await page.getByRole("main").getByRole("link", { name: "Risk limits" }).click(); // the guide, not the page in the menu
+  await expect(page).toHaveURL(/\/help\/risk-limits$/);
   await expect(page.getByRole("heading", { name: "Risk limits", level: 1 })).toBeVisible();
   await accessible(page);
   await snapshot(page, "documentation/in-app-guide.jpg");

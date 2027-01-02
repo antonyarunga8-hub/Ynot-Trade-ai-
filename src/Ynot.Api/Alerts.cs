@@ -26,26 +26,28 @@ public sealed class AlertService(Db db)
     public Task MarkRead(Actor a, long upTo, CancellationToken ct) => db.Tenant(a.OrgId, a.UserId, c => c.ExecuteAsync(
         "INSERT INTO alert_reads (org_id, user_id, alert_id) SELECT org_id, @UserId, id FROM alerts WHERE id <= @upTo ON CONFLICT DO NOTHING", new { a.UserId, upTo }), ct);
 
-    internal static Task Raise(NpgsqlConnection c, Guid orgId, Guid accountId, bool critical, string message, string? key = null) => c.ExecuteAsync(
-        "INSERT INTO alerts (org_id, account_id, severity, message, dedupe_key) VALUES (@orgId, @accountId, @severity, @message, @key) ON CONFLICT DO NOTHING",
-        new { orgId, accountId, severity = critical ? "Critical" : "Warning", message, key });
+    internal static Task Raise(NpgsqlConnection c, Guid orgId, Guid accountId, bool critical, string message, string? key = null, string? unless = null) => c.ExecuteAsync(
+        "INSERT INTO alerts (org_id, account_id, severity, message, dedupe_key) SELECT @orgId, @accountId, @severity, @message, @key WHERE NOT EXISTS (SELECT 1 FROM alerts WHERE dedupe_key = @unless) ON CONFLICT DO NOTHING",
+        new { orgId, accountId, severity = critical ? "Critical" : "Warning", message, key, unless });
 
-    /// <summary>Warns at 80% of a loss limit and again when it is reached. Uses the same figures as the risk engine.</summary>
+    /// <summary>Warns at 80% of a loss limit and again when it is reached, but not on the way back. Uses the same figures as the risk engine.</summary>
     internal static async Task CheckLimits(NpgsqlConnection c, Guid orgId, Guid accountId, RiskPolicy p, decimal equity, decimal peak, decimal dayOpening, string day)
     {
         var loss = dayOpening - equity;
         if (loss >= p.MaxDailyLoss * 0.8m)
         {
             var reached = loss >= p.MaxDailyLoss;
-            await Raise(c, orgId, accountId, reached, FormattableString.Invariant($"Today's loss is {loss:N2}. The limit is {p.MaxDailyLoss:N2}. ") + (reached ? "Buying is blocked for the rest of the UTC day." : "Buying stops at the limit."),
-                FormattableString.Invariant($"loss:{reached}:{accountId}:{day}:{p.MaxDailyLoss:0.##}"));
+            await Raise(c, orgId, accountId, reached, FormattableString.Invariant($"Today's loss is {loss:N2}. The limit is {p.MaxDailyLoss:N2}. ") + (reached ? "Buying is blocked until the loss is smaller or the next UTC day starts." : "Buying stops at the limit."),
+                Key(reached), reached ? null : Key(true));
+            string Key(bool r) => FormattableString.Invariant($"loss:{r}:{accountId}:{day}:{p.MaxDailyLoss:0.##}");
         }
         var drop = peak > 0 ? (peak - equity) / peak * 100 : 0;
         if (drop >= p.MaxDrawdownPct * 0.8m)
         {
             var reached = drop >= p.MaxDrawdownPct;
-            await Raise(c, orgId, accountId, reached, FormattableString.Invariant($"The account is {drop:0.0}% below its peak. The limit is {p.MaxDrawdownPct:0.##}%. ") + (reached ? "Buying is blocked." : "Buying stops at the limit."),
-                FormattableString.Invariant($"drop:{reached}:{accountId}:{peak:0.##}:{p.MaxDrawdownPct:0.##}"));
+            await Raise(c, orgId, accountId, reached, FormattableString.Invariant($"The account is {drop:0.0}% below its peak. The limit is {p.MaxDrawdownPct:0.##}%. ") + (reached ? "Buying is blocked until the account recovers." : "Buying stops at the limit."),
+                Key(reached), reached ? null : Key(true));
+            string Key(bool r) => FormattableString.Invariant($"drop:{r}:{accountId}:{peak:0.##}:{p.MaxDrawdownPct:0.##}");
         }
     }
 }
