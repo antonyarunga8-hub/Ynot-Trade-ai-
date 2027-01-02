@@ -2,7 +2,7 @@
 
 Learn about risk, costs and position size, and prove it with a planned paper trade.
 
-*Applies to version 0.6. Last reviewed 2 January 2027.*
+*Applies to version 0.7. Last reviewed 2 January 2027.*
 
 ## Who this is for
 
@@ -22,7 +22,7 @@ You need no trading experience. Set aside about 30 minutes for the four lessons.
 
 ![Academy page with four passed lessons and the practical still to do](../../assets/screenshots/academy/overview.jpg)
 
-*Captured from version 0.6 with a test account.*
+*Captured from version 0.7 with a test account.*
 
 ![A marked check with the reason for each wrong answer and links to the sections to revise](../../assets/screenshots/academy/check-result.jpg)
 

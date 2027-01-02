@@ -1,7 +1,7 @@
 namespace Ynot.Domain;
 
 public enum Side { Buy, Sell }
-public enum OrderType { Market, Limit }
+public enum OrderType { Market, Limit, Stop }
 
 public sealed record RiskPolicy(
     decimal MaxOrderNotional, decimal MaxPositionNotional, decimal MaxGrossExposure,
@@ -30,7 +30,11 @@ public sealed record RiskPolicy(
     }
 }
 
-public sealed record OrderIntent(string Symbol, Side Side, OrderType Type, decimal Quantity, decimal? LimitPrice);
+public sealed record OrderIntent(string Symbol, Side Side, OrderType Type, decimal Quantity, decimal? LimitPrice, decimal? StopPrice = null)
+{
+    /// <summary>What the risk engine checks when the order is about to fill. A triggered stop is a market order.</summary>
+    public OrderIntent Triggered => Type == OrderType.Stop ? this with { Type = OrderType.Market, StopPrice = null } : this;
+}
 
 /// <summary>Everything the risk engine may look at, assembled by the server and never by a client, bot or model.</summary>
 public sealed record RiskContext(
@@ -70,6 +74,13 @@ public static class RiskEngine
             else if (order.LimitPrice.Value % instrument.PriceIncrement != 0)
                 Reject("PRICE_PRECISION", $"Limit price must be a multiple of {instrument.PriceIncrement}.");
         }
+        if (order.Type == OrderType.Stop)
+        {
+            if (order.Side != Side.Sell) Reject("STOP_SELL_ONLY", "A stop order can only sell something you hold.");
+            if (order.StopPrice is not > 0) Reject("STOP_PRICE_INVALID", "A stop order needs a stop price greater than zero.");
+            else if (order.StopPrice.Value % instrument.PriceIncrement != 0)
+                Reject("PRICE_PRECISION", $"Stop price must be a multiple of {instrument.PriceIncrement}.");
+        }
         if (ctx.OrdersInLastMinute >= policy.MaxOrdersPerMinute)
             Reject("ORDER_FREQUENCY", $"Limit of {policy.MaxOrdersPerMinute} orders per minute reached.");
 
@@ -89,7 +100,11 @@ public static class RiskEngine
         {
             // Selling only ever reduces exposure here (no shorting), so loss limits do not trap the holder in a position.
             if (order.Quantity > ctx.HeldQuantity - ctx.PendingSellQuantity)
-                Reject("INSUFFICIENT_POSITION", "You cannot sell more than you hold. Short selling is not supported.");
+                Reject("INSUFFICIENT_POSITION", ctx.PendingSellQuantity > 0 && order.Quantity <= ctx.HeldQuantity
+                    ? "Open sell or stop orders already cover part of this position. Cancel one of them first."
+                    : "You cannot sell more than you hold. Short selling is not supported.");
+            if (order.Type == OrderType.Stop && order.StopPrice >= quote.Bid)
+                Reject("STOP_ABOVE_MARKET", $"The stop price must be below the current bid of {quote.Bid:N2}. Otherwise it would sell at once.");
             if (order.Quantity * quote.Bid < instrument.MinNotional)
                 Reject("BELOW_MINIMUM", $"Order value is below the {instrument.MinNotional:0.##} minimum.");
             return new(v);

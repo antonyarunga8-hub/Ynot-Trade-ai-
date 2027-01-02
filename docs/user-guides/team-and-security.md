@@ -2,7 +2,7 @@
 
 Invite people, choose their roles and review what happened.
 
-*Applies to version 0.6. Last reviewed 2 January 2027.*
+*Applies to version 0.7. Last reviewed 2 January 2027.*
 
 ## Who this is for
 
@@ -21,7 +21,7 @@ You need the owner or administrator role.
 
 ![Audit log with time, person, action and details for each entry](../../assets/screenshots/administration/audit-log.jpg)
 
-*The audit log. Captured from version 0.6 running with live Coinbase Exchange prices and a test account.*
+*The audit log. Captured from version 0.7 running with live Coinbase Exchange prices and a test account.*
 
 ## Controls
 

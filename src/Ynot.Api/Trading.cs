@@ -5,7 +5,7 @@ using Ynot.Domain;
 namespace Ynot.Api;
 
 public sealed record CreateAccountRequest(string? Name, decimal StartingCash);
-public sealed record OrderRequest(string? ClientOrderId, string? Symbol, Side Side, OrderType Type, decimal Quantity, decimal? LimitPrice);
+public sealed record OrderRequest(string? ClientOrderId, string? Symbol, Side Side, OrderType Type, decimal Quantity, decimal? LimitPrice, decimal? StopPrice = null);
 public sealed record PolicyRequest(
     decimal MaxOrderNotional, decimal MaxPositionNotional, decimal MaxGrossExposure, decimal MaxDailyLoss, decimal MaxDrawdownPct,
     int MaxOpenPositions, int MaxOrdersPerMinute, int MaxQuoteAgeSeconds, int Version);
@@ -20,14 +20,15 @@ public sealed class OrderRow
     public string Type { get; init; } = "";
     public decimal Quantity { get; init; }
     public decimal? LimitPrice { get; init; }
+    public decimal? StopPrice { get; init; }
     public string Status { get; init; } = "";
     public string Reasons { get; init; } = "[]";
     public decimal? FillPrice { get; init; }
     public decimal? Fee { get; init; }
     public decimal? RealizedPnl { get; init; }
     public DateTime CreatedAt { get; init; }
-    public OrderIntent Intent => new(Symbol, Enum.Parse<Side>(Side), Enum.Parse<OrderType>(Type), Quantity, LimitPrice);
-    public object View() => new { Id, AccountId, ClientOrderId, Symbol, Side, Type, Quantity, LimitPrice, Status, Reasons = Json.Read<RiskViolation[]>(Reasons), FillPrice, Fee, RealizedPnl, CreatedAt };
+    public OrderIntent Intent => new(Symbol, Enum.Parse<Side>(Side), Enum.Parse<OrderType>(Type), Quantity, LimitPrice, StopPrice);
+    public object View() => new { Id, AccountId, ClientOrderId, Symbol, Side, Type, Quantity, LimitPrice, StopPrice, Status, Reasons = Json.Read<RiskViolation[]>(Reasons), FillPrice, Fee, RealizedPnl, CreatedAt };
 }
 
 /// <summary>Paper trading only. No class in this application can send an order to a broker or exchange.</summary>
@@ -69,7 +70,7 @@ public sealed class TradingService(Db db, IMarketData market, MarketOptions opti
     sealed record Valuation(AccountRow Account, PolicyRow Policy, List<PositionRow> Positions, decimal Equity, decimal Exposure, decimal Peak, decimal DayOpening, bool Reliable);
 
     const string OrderSelect = """
-        SELECT o.id, o.account_id, o.client_order_id, o.symbol, o.side, o.type, o.quantity, o.limit_price, o.status, o.reasons::text AS reasons,
+        SELECT o.id, o.account_id, o.client_order_id, o.symbol, o.side, o.type, o.quantity, o.limit_price, o.stop_price, o.status, o.reasons::text AS reasons,
                e.price AS fill_price, e.fee, e.realized_pnl, o.created_at
         FROM orders o LEFT JOIN executions e ON e.order_id = o.id
         """;
@@ -126,16 +127,21 @@ public sealed class TradingService(Db db, IMarketData market, MarketOptions opti
         }, ct);
     }
 
+    /// <summary>The latest 100, plus every open order however old it is, so none can wait unseen.</summary>
     public Task<IEnumerable<object>> ListOrders(Actor a, Guid accountId, CancellationToken ct) => db.Tenant(a.OrgId, a.UserId, async c =>
-        (await c.QueryAsync<OrderRow>(OrderSelect + " WHERE o.account_id = @accountId ORDER BY o.created_at DESC LIMIT 100", new { accountId })).Select(o => o.View()), ct);
+        (await c.QueryAsync<OrderRow>(OrderSelect + """
+             WHERE o.account_id = @accountId AND (o.status = 'Open' OR o.id IN (SELECT id FROM orders WHERE account_id = @accountId ORDER BY created_at DESC LIMIT 100))
+            ORDER BY o.created_at DESC
+            """, new { accountId })).Select(o => o.View()), ct);
 
     public async Task<OrderRow> PlaceOrder(Actor a, Guid accountId, OrderRequest r, CancellationToken ct, Guid? botId = null)
     {
         if (r.ClientOrderId is not { Length: >= 8 and <= 64 }) throw ApiError.Invalid("clientOrderId must be 8 to 64 characters.");
         if (r.Symbol is null || !options.Symbols.Contains(r.Symbol)) throw ApiError.Invalid("Unknown instrument.");
         if (!Enum.IsDefined(r.Side) || !Enum.IsDefined(r.Type)) throw ApiError.Invalid("Unknown side or order type.");
-        if (Math.Abs(r.Quantity) > 1_000_000_000 || Math.Abs(r.LimitPrice ?? 0) > 1_000_000_000) throw ApiError.Invalid("Quantity or price is too large.");
-        var intent = new OrderIntent(r.Symbol, r.Side, r.Type, r.Quantity, r.Type == OrderType.Limit ? r.LimitPrice : null);
+        if (Math.Abs(r.Quantity) > 1_000_000_000 || Math.Abs(r.LimitPrice ?? 0) > 1_000_000_000 || Math.Abs(r.StopPrice ?? 0) > 1_000_000_000) throw ApiError.Invalid("Quantity or price is too large.");
+        var intent = new OrderIntent(r.Symbol, r.Side, r.Type, r.Quantity, r.Type == OrderType.Limit ? r.LimitPrice : null, r.Type == OrderType.Stop ? r.StopPrice : null);
+        if (r.Type == OrderType.Stop && r.StopPrice is null) throw ApiError.Invalid("A stop order needs a stop price.");
 
         var instrument = await market.GetInstrument(r.Symbol, ct);
         var quotes = await QuotesFor(a.OrgId, a.UserId, accountId, r.Symbol, ct);
@@ -153,22 +159,25 @@ public sealed class TradingService(Db db, IMarketData market, MarketOptions opti
             if (botId is null && owner?.Status == "Running") throw new ApiError(409, "BOT_RUNNING", "A running bot controls this account. Pause or stop the bot before you trade here.");
             if (botId is not null && (owner?.Id != botId || owner?.Status != "Running")) throw new ApiError(409, "BOT_NOT_RUNNING", "This bot is not running.");
 
+            // After a stop sold, the bot would buy again on its next bar. An open stop would also block the bot's own sells.
+            if (r.Type == OrderType.Stop && owner is not null) throw new ApiError(409, "BOT_ACCOUNT", "Stop orders are not available in a bot's account, because the bot decides when to sell. To get out now, pause the bot and sell.");
+
             var quote = quotes.GetValueOrDefault(r.Symbol);
             var decision = RiskEngine.Evaluate(intent, instrument, quote, v.Policy.Policy, await Context(c, v, r.Symbol, quotes, null), Costs, now);
             var fill = decision.Approved ? PaperBroker.TryFill(intent, quote!, instrument, Costs) : null;
             var status = !decision.Approved ? "Rejected" : fill is null ? "Open" : "Filled";
             var id = Guid.CreateVersion7();
             await c.ExecuteAsync("""
-                INSERT INTO orders (id, org_id, account_id, client_order_id, symbol, side, type, quantity, limit_price, status, reasons, quote_bid, quote_ask, quote_as_of, quote_source, created_by, bot_id)
-                VALUES (@id, @OrgId, @accountId, @ClientOrderId, @Symbol, @side, @type, @Quantity, @LimitPrice, @status, @reasons::jsonb, @Bid, @Ask, @AsOf, @Source, @UserId, @botId)
+                INSERT INTO orders (id, org_id, account_id, client_order_id, symbol, side, type, quantity, limit_price, stop_price, status, reasons, quote_bid, quote_ask, quote_as_of, quote_source, created_by, bot_id)
+                VALUES (@id, @OrgId, @accountId, @ClientOrderId, @Symbol, @side, @type, @Quantity, @LimitPrice, @StopPrice, @status, @reasons::jsonb, @Bid, @Ask, @AsOf, @Source, @UserId, @botId)
                 """, new
             {
-                id, a.OrgId, accountId, r.ClientOrderId, r.Symbol, side = r.Side.ToString(), type = r.Type.ToString(), r.Quantity, intent.LimitPrice, status,
+                id, a.OrgId, accountId, r.ClientOrderId, r.Symbol, side = r.Side.ToString(), type = r.Type.ToString(), r.Quantity, intent.LimitPrice, intent.StopPrice, status,
                 reasons = Json.Write(decision.Violations), quote?.Bid, quote?.Ask, AsOf = quote?.AsOf.UtcDateTime, quote?.Source, a.UserId, botId,
             });
             if (fill is not null) await Execute(c, a.OrgId, v, id, intent, fill, quote!);
             await Db.Audit(c, a.OrgId, a.UserId, $"order.{status.ToLowerInvariant()}", id.ToString(),
-                new { botId, intent.Symbol, intent.Side, intent.Type, intent.Quantity, intent.LimitPrice, policyVersion = v.Policy.Version, reasons = decision.Violations.Select(x => x.Code) });
+                new { botId, intent.Symbol, intent.Side, intent.Type, intent.Quantity, intent.LimitPrice, intent.StopPrice, policyVersion = v.Policy.Version, reasons = decision.Violations.Select(x => x.Code) });
             return await c.QuerySingleAsync<OrderRow>(OrderSelect + " WHERE o.id = @id", new { id });
         }, ct);
     }
@@ -232,19 +241,23 @@ public sealed class TradingService(Db db, IMarketData market, MarketOptions opti
             var now = DateTimeOffset.UtcNow;
             var v = await Value(c, orgId, order.AccountId, quotes, now);
             if (await c.QuerySingleAsync<string>("SELECT status FROM orders WHERE id = @orderId", new { orderId }) != "Open") return 0;
-            var decision = RiskEngine.Evaluate(order.Intent, instrument, quote, v.Policy.Policy, await Context(c, v, order.Symbol, quotes, orderId), Costs, now);
+            var decision = RiskEngine.Evaluate(order.Intent.Triggered, instrument, quote, v.Policy.Policy, await Context(c, v, order.Symbol, quotes, orderId), Costs, now);
             if (decision.Approved)
             {
                 await Execute(c, orgId, v, orderId, order.Intent, fill, quote);
                 await c.ExecuteAsync("UPDATE orders SET status = 'Filled', updated_at = now(), quote_bid = @Bid, quote_ask = @Ask, quote_as_of = @asOf, quote_source = @Source WHERE id = @orderId",
                     new { orderId, quote.Bid, quote.Ask, asOf = quote.AsOf.UtcDateTime, quote.Source });
                 await Db.Audit(c, orgId, null, "order.filled", orderId.ToString(), new { fill.Price, fill.Quantity });
+                if (order.StopPrice is { } stop)
+                    await AlertService.Raise(c, orgId, order.AccountId, false, FormattableString.Invariant($"A stop order sold {fill.Quantity:0.########} {order.Symbol} at {fill.Price:N2}. The stop price was {stop:N2}."));
             }
             // Unreliable data is temporary, so the order keeps waiting. A broken limit cancels it.
             else if (decision.Violations.All(x => !WaitReasons.Contains(x.Code)))
             {
                 await c.ExecuteAsync("UPDATE orders SET status = 'Cancelled', updated_at = now(), reasons = @reasons::jsonb WHERE id = @orderId", new { orderId, reasons = Json.Write(decision.Violations) });
                 await Db.Audit(c, orgId, null, "order.cancelled_by_risk", orderId.ToString(), new { reasons = decision.Violations.Select(x => x.Code) });
+                if (order.StopPrice is not null)
+                    await AlertService.Raise(c, orgId, order.AccountId, true, $"A stop order for {order.Symbol} could not sell and was cancelled. {string.Join(" ", decision.Violations.Select(x => x.Message))}");
             }
             return 0;
         }, ct);

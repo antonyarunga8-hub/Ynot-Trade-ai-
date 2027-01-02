@@ -2,7 +2,7 @@
 
 Let a saved strategy trade by itself with simulated money.
 
-*Applies to version 0.6. Last reviewed 2 January 2027.*
+*Applies to version 0.7. Last reviewed 2 January 2027.*
 
 ## Who this is for
 
@@ -22,7 +22,7 @@ Save a strategy first. Read the risk limits guide so you know what can stop an o
 
 ![Bots page with a list of bots, the selected bot's results, its buttons and an activity list](../../assets/screenshots/trading/bots.jpg)
 
-*A running bot. Captured from version 0.6 running with live Coinbase Exchange prices and a test account.*
+*A running bot. Captured from version 0.7 running with live Coinbase Exchange prices and a test account.*
 
 ![A bot's account history chart, showing its value falling after each trade, mostly because of fees](../../assets/screenshots/trading/bot-history.jpg)
 

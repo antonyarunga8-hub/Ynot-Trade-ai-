@@ -8,7 +8,7 @@ Combines the phases from the three project briefs. A phase counts as done only w
 | 2. Identity and SaaS | Partly done | Sign-in, organizations, invitations, five roles, isolation | MFA, email, password reset, member management, plans |
 | 3. Market data | Partly done | Three crypto markets, history, four indicators | More providers and asset classes, news, calendar, streaming |
 | 4. Strategy lab | Partly done | Two strategies, saved versions, costs, out-of-sample split | Walk-forward tests for rules, stops |
-| 5. Paper trading and risk | Mostly done | Market and limit orders, accounting, limits, kill switch, loss alerts | Stop orders, order changes, partial fills |
+| 5. Paper trading and risk | Mostly done | Market, limit and stop orders, accounting, limits, kill switch, loss alerts | Stops for bots, take-profit orders, order changes, partial fills |
 | 6. AI research | Partly done | Two model types, walk-forward tests, six approval checks, model register | Drift checks, more data than price and volume, assistant |
 | 7. Trading bots | Mostly done, paper only | Lifecycle, heartbeat, retries, one order per bar, activity log, alerts, account history | Email alerts, running several servers |
 | 8. Trading Academy | Partly done | One course: four lessons, server-marked checks, unlocking in order, revision links, a practical on paper trades | Most topics of levels 0 to 7, expert review, tutor, certificates, reports for instructors |
@@ -22,7 +22,7 @@ Combines the phases from the three project briefs. A phase counts as done only w
 
 ## Suggested next step
 
-Stop orders for paper trading. The position sizing lesson teaches a stop price, but learners must still sell by hand. After that, a course on order types and charts (level 2).
+A second Academy course on order types and charts (level 2). Market, limit and stop orders now all exist, so learners can practise each one.
 
 None of the first five models trained on real prices passed the checks. More complex models on the same data are unlikely to change that. New kinds of data are a better bet.
 

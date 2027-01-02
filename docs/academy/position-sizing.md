@@ -1,6 +1,6 @@
 # Position sizing
 
-*Level 4 topics. About 9 minutes. Version 1. Last checked 2 January 2027.*
+*Level 4 topics. About 9 minutes. Version 2. Last checked 2 January 2027.*
 
 After this lesson you can decide how much to buy from how much you are willing to lose.
 
@@ -20,7 +20,7 @@ Your **stop price** is the price at which you accept that the idea was wrong and
 
 The **stop distance** is the gap between the price you pay and the stop price. Put the stop where the idea is proven wrong, not where the loss feels comfortable.
 
-Ynot Trade AI has no stop orders yet. You must watch the price and sell by hand.
+A **stop order** can do the selling for you. In [Paper trading](../user-guides/paper-trading.md), choose **Add a stop** beside your position. When the bid falls to your stop price, the order sells at the market price.
 
 ## Work out the size
 
@@ -41,8 +41,8 @@ A wider stop means a smaller position, not a bigger loss.
 The real loss can be larger than planned:
 
 - Fees, spread and slippage come on top. For a tight stop they can cost as much as the move itself.
-- Price can jump past your stop, so you sell lower than planned.
-- You may not be there to sell. Crypto markets never close.
+- Price can jump past your stop. A stop order then sells at the next price available, which can be much lower. It starts the sale but does not guarantee the price.
+- Without a stop order you may not be there to sell. Crypto markets never close.
 
 Leave room for this by risking less than the most you could accept.
 

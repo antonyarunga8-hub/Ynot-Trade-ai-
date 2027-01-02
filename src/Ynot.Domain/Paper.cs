@@ -15,6 +15,7 @@ public static class PaperBroker
     /// <summary>
     /// Simulated fill against a real quote. Buys pay the ask plus slippage, sells receive the bid less slippage,
     /// rounded against the trader. A limit order never fills beyond its limit; null means it rests.
+    /// A stop rests until the bid is at or below its price. It then sells at that bid, which can be well below the stop.
     /// </summary>
     public static Fill? TryFill(OrderIntent order, Quote quote, Instrument instrument, CostModel costs)
     {
@@ -28,6 +29,7 @@ public static class PaperBroker
         else
         {
             if (order.Type == OrderType.Limit && quote.Bid < order.LimitPrice) return null;
+            if (order.Type == OrderType.Stop && quote.Bid > order.StopPrice) return null;
             price = RoundDown(quote.Bid * (1 - costs.SlippageRate), instrument.PriceIncrement);
             if (order.Type == OrderType.Limit) price = Math.Max(price, order.LimitPrice!.Value);
         }

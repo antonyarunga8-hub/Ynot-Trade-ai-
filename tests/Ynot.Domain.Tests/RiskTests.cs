@@ -31,6 +31,35 @@ public class RiskTests
     [Theory, InlineData("0"), InlineData("-1")]
     public void Non_positive_quantity_is_rejected(string q) => Assert.Contains("QUANTITY_INVALID", Codes(Buy(decimal.Parse(q))));
     [Fact] public void Too_precise_quantity_is_rejected() => Assert.Contains("QUANTITY_PRECISION", Codes(Buy(1.00001m)));
+    static OrderIntent Stop(decimal q, decimal? at, Side side = Side.Sell) => new("TEST-USD", side, OrderType.Stop, q, null, at);
+    static readonly RiskContext Holding = Empty with { HeldQuantity = 5, PositionNotional = 495, GrossExposure = 495, OpenPositions = 1 };
+
+    [Fact] public void A_stop_below_the_bid_is_approved_and_waits()
+    {
+        Assert.Empty(Codes(Stop(5, 98.99m), Holding));
+        Assert.Null(PaperBroker.TryFill(Stop(5, 98.99m), Fresh, Btc, CostModel.Paper));
+    }
+    [Fact] public void A_stop_is_refused_when_it_makes_no_sense()
+    {
+        Assert.Equal(["STOP_ABOVE_MARKET"], Codes(Stop(5, 99m), Holding));
+        Assert.Contains("STOP_PRICE_INVALID", Codes(Stop(5, null), Holding));
+        Assert.Contains("STOP_PRICE_INVALID", Codes(Stop(5, -1), Holding));
+        Assert.Contains("PRICE_PRECISION", Codes(Stop(5, 90.001m), Holding));
+        Assert.Contains("STOP_SELL_ONLY", Codes(Stop(5, 90, Side.Buy), Holding));
+        Assert.Contains("INSUFFICIENT_POSITION", Codes(Stop(6, 90), Holding));
+        Assert.Contains("INSUFFICIENT_POSITION", Codes(Stop(3, 90), Holding with { PendingSellQuantity = 3 }));
+        Assert.Contains("KILL_SWITCH", Codes(Stop(5, 90), Holding, Policy with { KillSwitch = true }));
+    }
+    [Fact] public void A_triggered_stop_sells_at_the_market_and_not_at_its_own_price()
+    {
+        Quote At(decimal bid) => Fresh with { Bid = bid, Ask = bid + 1, Last = bid };
+        Assert.Equal(94.98m, PaperBroker.TryFill(Stop(5, 95), At(95), Btc, CostModel.Paper)!.Price);
+        // The price jumped past the stop, so the sale is far below it.
+        Assert.Equal(79.98m, PaperBroker.TryFill(Stop(5, 95), At(80), Btc, CostModel.Paper)!.Price);
+        // The waiting stop is no longer above the market once it triggers, and loss limits do not hold it back.
+        Assert.Empty(Codes(Stop(5, 95).Triggered, Holding with { Equity = 5_000 }, quote: At(80)));
+    }
+
     [Fact] public void Limit_without_price_is_rejected() => Assert.Contains("LIMIT_PRICE_INVALID", Codes(new("TEST-USD", Side.Buy, OrderType.Limit, 1, null)));
     [Fact] public void Order_size_limit() => Assert.Contains("MAX_ORDER_SIZE", Codes(Buy(10.1m)));
     [Fact] public void Position_limit_counts_pending_orders() => Assert.Contains("MAX_POSITION_SIZE", Codes(Buy(5), Empty with { HeldQuantity = 10, PositionNotional = 1_000, PendingBuyNotionalForSymbol = 600, PendingBuyNotional = 600 }));
