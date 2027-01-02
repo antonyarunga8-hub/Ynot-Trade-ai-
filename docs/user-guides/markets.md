@@ -2,7 +2,7 @@
 
 See current prices and price history for BTC, ETH and SOL in US dollars.
 
-*Applies to version 0.3. Last reviewed 1 January 2027.*
+*Applies to version 0.4. Last reviewed 2 January 2027.*
 
 ## Who this is for
 
@@ -19,9 +19,9 @@ You need to be signed in.
 3. Choose a timeframe from 5 minutes to 1 day.
 4. Scroll or pinch on the chart to zoom, and drag to move through time.
 
-![Markets page with the BTC-USD price, bid, ask, two indicators and a candlestick chart](../visual-guides/trading/markets.jpg)
+![Markets page with the BTC-USD price, bid, ask, two indicators and a candlestick chart](../../assets/screenshots/market-research/markets.jpg)
 
-*Markets, showing one-hour bars. Captured from version 0.3 running with live Coinbase Exchange prices and a test account.*
+*Markets, showing one-hour bars. Captured from version 0.4 running with live Coinbase Exchange prices and a test account.*
 
 ## Controls
 

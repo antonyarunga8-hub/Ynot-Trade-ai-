@@ -2,7 +2,7 @@
 
 Replay a simple trading rule over past prices, with costs, to see how it would have done.
 
-*Applies to version 0.3. Last reviewed 1 January 2027.*
+*Applies to version 0.4. Last reviewed 2 January 2027.*
 
 ## Who this is for
 
@@ -20,9 +20,9 @@ Know what a moving average or RSI measures. The markets guide has short explanat
 4. Choose **Run backtest**. The first run on new history takes longer because prices are downloaded.
 5. Compare the out-of-sample column with the in-sample column and with buy and hold.
 
-![Backtest page with settings, an account value chart and a table comparing in-sample with out-of-sample measures](../visual-guides/analytics/backtest.jpg)
+![Backtest page with settings, an account value chart and a table comparing in-sample with out-of-sample measures](../../assets/screenshots/ai-research/backtests.jpg)
 
-*A finished run. Captured from version 0.3 running with live Coinbase Exchange prices and a test account.*
+*A finished run. Captured from version 0.4 running with live Coinbase Exchange prices and a test account.*
 
 ## Controls
 

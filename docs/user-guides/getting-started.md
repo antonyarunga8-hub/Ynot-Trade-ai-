@@ -2,7 +2,7 @@
 
 Create an organization, sign in and find your way around.
 
-*Applies to version 0.3. Last reviewed 1 January 2027.*
+*Applies to version 0.4. Last reviewed 2 January 2027.*
 
 ## Who this is for
 
@@ -19,9 +19,9 @@ You need an email address. To join an existing organization, get an invitation c
 3. Choose **Create organization** or **Join**. You are signed in and the Markets page opens.
 4. Open **Paper trading** and create an account with simulated cash.
 
-![Sign-in page with a short product description beside the sign-in form](../visual-guides/onboarding/sign-in.jpg)
+![Sign-in page with a short product description beside the sign-in form](../../assets/screenshots/authentication/sign-in.jpg)
 
-*The sign-in page. Captured from version 0.3 running with live Coinbase Exchange prices and a test account.*
+*The sign-in page. Captured from version 0.4 running with live Coinbase Exchange prices and a test account.*
 
 ## Controls
 

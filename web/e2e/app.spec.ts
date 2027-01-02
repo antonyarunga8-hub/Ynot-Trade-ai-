@@ -9,7 +9,7 @@ const email = "test.owner@example.test";
 /** With SNAPSHOTS=1 the same verified states are saved as the JPEGs used in the guides. */
 async function snapshot(page: Page, file: string) {
   if (!process.env.SNAPSHOTS) return;
-  const target = path.join("..", "docs", "visual-guides", file);
+  const target = path.join("..", "assets", "screenshots", file);
   mkdirSync(path.dirname(target), { recursive: true });
   await page.waitForTimeout(800); // let the chart finish drawing
   await page.screenshot({ path: target, type: "jpeg", quality: 85 });
@@ -32,8 +32,9 @@ test("signed-out visitors are sent to sign in, then an owner registers", async (
   await page.goto("/trade");
   await page.waitForURL((u) => u.pathname === "/");
   await accessible(page);
-  await snapshot(page, "onboarding/sign-in.jpg");
+  await snapshot(page, "authentication/sign-in.jpg");
   await page.getByRole("button", { name: "Create an organization" }).click();
+  await snapshot(page, "authentication/create-organization.jpg");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByLabel("Organization name").fill("Test organization");
@@ -48,7 +49,7 @@ test("markets shows a live, sourced price and history", async ({ page }) => {
   await expect(page.locator(".chart canvas").first()).toBeVisible();
   await expect(page.getByText("Coinbase Exchange: connected")).toBeVisible();
   await accessible(page);
-  await snapshot(page, "trading/markets.jpg");
+  await snapshot(page, "market-research/markets.jpg");
 });
 
 test("paper orders fill, rest, and are refused with a reason", async ({ page }) => {
@@ -82,7 +83,7 @@ test("a backtest runs on real history and reports both parts", async ({ page }) 
   // The whole period must be in view. Cutting off the start would misstate the result.
   await expect.poll(async () => Number(await page.locator(".chart").getAttribute("data-first-visible-bar"))).toBeLessThanOrEqual(0);
   await accessible(page);
-  await snapshot(page, "analytics/backtest.jpg");
+  await snapshot(page, "ai-research/backtests.jpg");
 });
 
 test("strategies keep versions and a bot decides on live data", async ({ page }) => {
@@ -98,7 +99,7 @@ test("strategies keep versions and a bot decides on live data", async ({ page })
   await expect(page.getByText("Averages 10/30")).toBeVisible();
   await expect(page.getByText("Averages 20/50")).toBeVisible();
   await accessible(page);
-  await snapshot(page, "trading/strategies.jpg");
+  await snapshot(page, "ai-research/strategies.jpg");
 
   await page.getByRole("link", { name: "Bots" }).click();
   for (const [name, market] of [["BTC trend", "BTC-USD"], ["ETH trend", "ETH-USD"]]) {
@@ -134,7 +135,7 @@ test("a model is trained and judged on real prices", async ({ page }) => {
   expect((await verdict.textContent())!.startsWith("Approved")).toBe(failed === 0);
   await expect(page.getByRole("button", { name: "Save as strategy" })).toHaveCount(failed === 0 ? 1 : 0);
   await accessible(page);
-  await snapshot(page, "ai/models.jpg");
+  await snapshot(page, "ai-research/ai-models.jpg");
 });
 
 test("the kill switch cancels open orders and blocks trading", async ({ page }) => {
@@ -142,19 +143,23 @@ test("the kill switch cancels open orders and blocks trading", async ({ page }) 
   await page.getByRole("link", { name: "Risk limits" }).click();
   await expect(page.getByText("Kill switch is off")).toBeVisible();
   await accessible(page);
-  await snapshot(page, "administration/risk-limits.jpg");
+  await snapshot(page, "risk-management/risk-limits.jpg");
   await page.getByRole("button", { name: "Stop all trading" }).click();
   await expect(page.getByText("Kill switch is on", { exact: true })).toBeVisible();
+  await snapshot(page, "risk-management/kill-switch-on.jpg");
   await page.getByRole("link", { name: "Paper trading" }).click();
   await expect(page.getByText(/Cancelled by the emergency kill switch/)).toBeVisible();
   await page.getByLabel(/^Quantity/).fill("0.01");
   await page.getByRole("button", { name: "Place paper buy order" }).click();
   await expect(page.getByText(/Order refused\. The emergency kill switch is on/)).toBeVisible();
+  await snapshot(page, "trading/order-refused.jpg");
 });
 
 test("team, audit and help work, in the light theme too", async ({ page }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Team" }).click();
+  await expect(page.getByText(email).first()).toBeVisible();
+  await snapshot(page, "administration/team.jpg");
   await page.getByLabel("Email").fill("test.viewer@example.test");
   await page.getByRole("button", { name: "Create invitation" }).click();
   await expect(page.getByText(/It is shown once/)).toBeVisible();
@@ -168,17 +173,43 @@ test("team, audit and help work, in the light theme too", async ({ page }) => {
   await page.getByRole("link", { name: "Risk limits" }).last().click();
   await expect(page.getByRole("heading", { name: "Risk limits", level: 1 })).toBeVisible();
   await accessible(page);
+  await snapshot(page, "documentation/in-app-guide.jpg");
+  await page.getByRole("link", { name: "Markets" }).first().click();
+  await expect(page.locator(".price")).toBeVisible();
+  await accessible(page);
+  await snapshot(page, "desktop/markets-light-theme.jpg");
 });
 
-test("pages fit a phone without sideways scrolling", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
+test("pages fit a phone without sideways scrolling", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2 });
   await signIn(page);
   for (const url of ["/markets", "/trade", "/backtests", "/risk", "/strategies", "/models", "/bots", "/team", "/audit", "/help/backtests"]) {
     await page.goto(url);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForTimeout(700);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), url).toBeLessThanOrEqual(0);
+    if (url === "/markets") await expect(page.getByText(/last trade, live from Coinbase Exchange/)).toBeVisible();
+    if (url === "/markets" || url === "/bots") await snapshot(page, `mobile${url}.jpg`);
   }
+  await page.close();
+});
+
+test("the brand is used in every entry point", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page.getByRole("img", { name: "Ynot Trade AI" })).toBeVisible();
+  await expect(page).toHaveTitle("Ynot Trade AI");
+  const links = await page.locator('link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]').evaluateAll((all) => all.map((l) => (l as HTMLLinkElement).href));
+  expect(links.length).toBeGreaterThanOrEqual(4);
+  const manifest = await (await request.get("/manifest.webmanifest")).json();
+  const shared = await page.locator('meta[property="og:image"]').getAttribute("content");
+  for (const url of [...links, ...manifest.icons.map((i: { src: string }) => i.src), new URL(shared!).pathname]) expect((await request.get(url)).status(), url).toBe(200);
+  await page.goto("/no-such-page");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Ynot Trade AI" })).toBeVisible();
+  await accessible(page);
+  await signIn(page);
+  await page.getByRole("link", { name: "Bots" }).click();
+  await expect(page).toHaveTitle("Bots | Ynot Trade AI");
 });
 
 test("a provider outage is shown honestly", async ({ page }) => {

@@ -2,7 +2,7 @@
 
 Invite people, choose their roles and review what happened.
 
-*Applies to version 0.3. Last reviewed 1 January 2027.*
+*Applies to version 0.4. Last reviewed 2 January 2027.*
 
 ## Who this is for
 
@@ -19,9 +19,9 @@ You need the owner or administrator role.
 3. Send them the code yourself. It is shown once and works for 7 days.
 4. Open **Audit log** to review activity.
 
-![Audit log with time, person, action and details for each entry](../visual-guides/administration/audit-log.jpg)
+![Audit log with time, person, action and details for each entry](../../assets/screenshots/administration/audit-log.jpg)
 
-*The audit log. Captured from version 0.3 running with live Coinbase Exchange prices and a test account.*
+*The audit log. Captured from version 0.4 running with live Coinbase Exchange prices and a test account.*
 
 ## Controls
 

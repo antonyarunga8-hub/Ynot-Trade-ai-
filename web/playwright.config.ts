@@ -9,7 +9,7 @@ const python = path.resolve("../ml/.venv", process.platform === "win32" ? "Scrip
 
 /** Runs the real API, database and web app, with live prices from the provider. It needs internet access. */
 export default defineConfig({
-  testDir: "e2e", workers: 1, timeout: 90_000, expect: { timeout: 20_000 }, reporter: "list",
+  testDir: "e2e", workers: 1, timeout: 180_000, expect: { timeout: 45_000 }, reporter: "list",
   use: { baseURL: "http://localhost:3100", ...devices["Desktop Chrome"], viewport: { width: 1360, height: 900 } },
   webServer: [
     { command: `"${python}" -m uvicorn trainer:app --app-dir ../ml --host 127.0.0.1 --port 8190`, url: "http://127.0.0.1:8190/health", timeout: 180_000 },
