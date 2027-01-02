@@ -13,7 +13,7 @@
 
 <p align="center"><a href="docs/screenshots/README.md">Product tour</a> · <a href="#getting-started">Getting started</a> · <a href="docs/user-guides/README.md">User guides</a> · <a href="docs/architecture.md">Architecture</a> · <a href="docs/roadmap.md">Roadmap</a></p>
 
-**Version 0.6, early development.** Prices are real and money is simulated. The app cannot place real orders. So far, no AI model has passed its checks on real prices, so none may trade.
+**Version 0.7, early development.** Prices are real and money is simulated. The app cannot place real orders. So far, no AI model has passed its checks on real prices, so none may trade.
 
 ![Markets page with a live Bitcoin price, indicators and a candlestick chart](assets/screenshots/market-research/markets.jpg)
 
@@ -157,9 +157,9 @@ Read the [full list and known gaps](docs/security.md) before letting anyone outs
 
 | Command | What it covers |
 | --- | --- |
-| `dotnet test --solution Ynot.slnx` | 133 domain and API tests, against real PostgreSQL with synthetic prices |
+| `dotnet test --solution Ynot.slnx` | 144 domain and API tests, against real PostgreSQL with synthetic prices |
 | `ml/.venv/Scripts/python -m pytest ml` | 6 trainer tests |
-| `npm --prefix web run e2e` | 13 browser tests with live prices, including accessibility. Needs internet and the trainer set up. |
+| `npm --prefix web run e2e` | 14 browser tests with live prices, including accessibility. Needs internet and the trainer set up. |
 | `node scripts/check-docs.mjs` | Guides, links, logo files and screenshots |
 
 CI runs all of these except the browser tests, which depend on live prices. Set `SNAPSHOTS=1` during the browser tests to retake the screenshots.
@@ -180,7 +180,7 @@ The app is not deployed anywhere, and there are no containers or hosting scripts
 
 ## Roadmap
 
-Next are stop orders in paper trading, which the lessons already teach by hand. The [roadmap](docs/roadmap.md) shows all phases and what each still needs.
+Next is a second Academy course, on order types and charts. The [roadmap](docs/roadmap.md) shows all phases and what each still needs.
 
 ## Contributing
 

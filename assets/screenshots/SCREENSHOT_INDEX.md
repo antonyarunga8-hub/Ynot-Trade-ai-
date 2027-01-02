@@ -2,7 +2,7 @@
 
 Every image here comes from the running app. The browser tests took all but one. The exception, `trading/bot-history.jpg`, shows a test bot that traded live prices for about an hour, because a test is too short to build up a history. It was captured from commit `078625c`. Prices are live or historical data from Coinbase Exchange. Money is simulated, and the people and organization are test accounts.
 
-All other images were captured on 2 January 2027 from commit `c3fa44f`, version 0.6. Each was then checked by eye for errors and private data.
+All other images were captured on 2 January 2027 from commit `87cb367`, version 0.7. Each was then checked by eye for errors and private data.
 
 | File | Feature | Shows | In README |
 | --- | --- | --- | --- |
@@ -24,6 +24,7 @@ All other images were captured on 2 January 2027 from commit `c3fa44f`, version 
 | [mobile/markets.jpg](mobile/markets.jpg) | Markets on a phone | Live price and chart at 375 pixels wide | No |
 | [risk-management/kill-switch-on.jpg](risk-management/kill-switch-on.jpg) | Kill switch | Trading stopped and open orders cancelled | No |
 | [risk-management/risk-limits.jpg](risk-management/risk-limits.jpg) | Risk limits | Kill switch and eight limits | Yes |
+| [trading/stop-order.jpg](trading/stop-order.jpg) | Paper trading | A stop order waiting below the current price | No |
 | [trading/alerts.jpg](trading/alerts.jpg) | Alerts | A critical alert about a bot paused by the kill switch | No |
 | [trading/bot-history.jpg](trading/bot-history.jpg) | Account history | A bot's value over time, with its trades in the activity list | No |
 | [trading/bots.jpg](trading/bots.jpg) | Bots | Two running bots, results and an activity list | Yes |
