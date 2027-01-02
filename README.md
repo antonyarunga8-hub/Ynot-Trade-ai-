@@ -13,7 +13,7 @@
 
 <p align="center"><a href="docs/screenshots/README.md">Product tour</a> · <a href="#getting-started">Getting started</a> · <a href="docs/user-guides/README.md">User guides</a> · <a href="docs/architecture.md">Architecture</a> · <a href="docs/roadmap.md">Roadmap</a></p>
 
-**Version 0.4, early development.** Prices are real and money is simulated. The app cannot place real orders. So far, no AI model has passed its checks on real prices, so none may trade.
+**Version 0.5, early development.** Prices are real and money is simulated. The app cannot place real orders. So far, no AI model has passed its checks on real prices, so none may trade.
 
 ![Markets page with a live Bitcoin price, indicators and a candlestick chart](assets/screenshots/market-research/markets.jpg)
 
@@ -33,7 +33,8 @@ The goal is one platform for trading, research, education and running a trading 
 | Paper trading | Working | Market and limit orders, positions, fees, account value |
 | Risk management | Working | Eight limits and a kill switch, checked on every order |
 | Strategy research | Working | Backtests with costs and an out-of-sample part, saved strategy versions |
-| Trading bots | Working, paper only | Separate account, limits and activity log for each bot |
+| Trading bots | Working, paper only | Separate account, limits, history chart and activity log for each bot |
+| Alerts | Working | Paused bots, refused orders, outages and loss limits, in the app and as browser notifications. No email yet. |
 | AI models | Working | Two model types, walk-forward tests, six approval checks |
 | Organizations | In progress | Sign-in, invitations, five roles, audit log. No password reset or MFA yet. |
 | Stocks, ETFs, forex, commodities | Planned | Needs data provider accounts |
@@ -156,9 +157,9 @@ Read the [full list and known gaps](docs/security.md) before letting anyone outs
 
 | Command | What it covers |
 | --- | --- |
-| `dotnet test --solution Ynot.slnx` | 108 domain and API tests, against real PostgreSQL with synthetic prices |
+| `dotnet test --solution Ynot.slnx` | 124 domain and API tests, against real PostgreSQL with synthetic prices |
 | `ml/.venv/Scripts/python -m pytest ml` | 6 trainer tests |
-| `npm --prefix web run e2e` | 11 browser tests with live prices, including accessibility. Needs internet and the trainer set up. |
+| `npm --prefix web run e2e` | 12 browser tests with live prices, including accessibility. Needs internet and the trainer set up. |
 | `node scripts/check-docs.mjs` | Guides, links, logo files and screenshots |
 
 CI runs all of these except the browser tests, which depend on live prices. Set `SNAPSHOTS=1` during the browser tests to retake the screenshots.
@@ -179,7 +180,7 @@ The app is not deployed anywhere, and there are no containers or hosting scripts
 
 ## Roadmap
 
-Next are bot alerts and account history, then the first Academy lessons. The [roadmap](docs/roadmap.md) shows all phases and what each still needs.
+Next are the first Trading Academy lessons. The [roadmap](docs/roadmap.md) shows all phases and what each still needs.
 
 ## Contributing
 

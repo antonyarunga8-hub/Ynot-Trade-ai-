@@ -2,7 +2,7 @@
 
 Set the limits that every order on an account must pass.
 
-*Applies to version 0.4. Last reviewed 2 January 2027.*
+*Applies to version 0.5. Last reviewed 2 January 2027.*
 
 ## Who this is for
 
@@ -20,7 +20,7 @@ Create a paper account first.
 
 ![Risk limits page with the kill switch and eight limits](../../assets/screenshots/risk-management/risk-limits.jpg)
 
-*Default limits on a new account. Captured from version 0.4 running with live Coinbase Exchange prices and a test account.*
+*Default limits on a new account. Captured from version 0.5 running with live Coinbase Exchange prices and a test account.*
 
 ## Controls
 
@@ -28,7 +28,7 @@ Create a paper account first.
 | --- | --- |
 | Stop all trading | Cancels open orders, refuses new ones and pauses the account's bot. It does not sell your positions. |
 | Allow trading again | Owners and administrators only. |
-| Daily loss limit | Compares account value with the first value recorded that UTC day. |
+| Daily loss limit | Compares account value with the first value recorded that UTC day. Buying is allowed again if the loss becomes smaller than the limit. |
 | Drawdown limit | Compares account value with its highest recorded value. |
 | Oldest usable price | Orders are refused when the price is older than this. |
 
@@ -59,5 +59,6 @@ The risk engine runs on the server, separately from strategies. Each change is w
 
 ## Related guides
 
+- [Alerts](alerts.md)
 - [Paper trading](paper-trading.md)
 - [Team and security](team-and-security.md)

@@ -2,7 +2,7 @@
 
 Replay a simple trading rule over past prices, with costs, to see how it would have done.
 
-*Applies to version 0.4. Last reviewed 2 January 2027.*
+*Applies to version 0.5. Last reviewed 2 January 2027.*
 
 ## Who this is for
 
@@ -22,7 +22,7 @@ Know what a moving average or RSI measures. The markets guide has short explanat
 
 ![Backtest page with settings, an account value chart and a table comparing in-sample with out-of-sample measures](../../assets/screenshots/ai-research/backtests.jpg)
 
-*A finished run. Captured from version 0.4 running with live Coinbase Exchange prices and a test account.*
+*A finished run. Captured from version 0.5 running with live Coinbase Exchange prices and a test account.*
 
 ## Controls
 
