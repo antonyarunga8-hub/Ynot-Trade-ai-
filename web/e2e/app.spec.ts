@@ -74,6 +74,30 @@ test("paper orders fill, rest, and are refused with a reason", async ({ page }) 
   await snapshot(page, "trading/paper-trading.jpg");
 });
 
+test("a stop order protects a position until it is cancelled", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Paper trading" }).click();
+  await page.getByRole("button", { name: "Add a stop for BTC-USD" }).click();
+  await expect(page.getByLabel(/^Quantity/)).toHaveValue("0.02");
+  const bid = Number((await page.getByText(/^Bid .*, ask /).innerText()).match(/Bid ([\d,.]+),/)![1].replaceAll(",", ""));
+  const place = page.getByRole("button", { name: "Place paper sell order" });
+  await page.getByLabel("Stop price (USD)").fill(String(Math.round(bid * 1.1)));
+  await place.click();
+  await expect(page.getByText(/The stop price must be below the current bid/).first()).toBeVisible();
+  const stop = Math.round(bid * 0.9);
+  await page.getByLabel("Stop price (USD)").fill(String(stop));
+  await expect(page.getByText(/If it sells at the stop price, your result on this quantity is about −/)).toBeVisible();
+  await place.click();
+  await expect(page.getByText("Stop order is open. The server watches the price for you.")).toBeVisible();
+  const shown = `${stop.toLocaleString("en-US")}.00`;
+  await expect(page.getByRole("region", { name: "Positions" }).getByText(shown)).toBeVisible();
+  await accessible(page);
+  await snapshot(page, "trading/stop-order.jpg");
+  const row = page.getByRole("row").filter({ hasText: `stop at ${shown}` }).filter({ hasText: "Open" });
+  await row.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Add a stop for BTC-USD" })).toBeVisible();
+});
+
 test("a backtest runs on real history and reports both parts", async ({ page }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Backtests" }).click();
