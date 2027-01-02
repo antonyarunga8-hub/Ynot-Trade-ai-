@@ -71,4 +71,5 @@ With the API running in development, the OpenAPI description is at `http://local
 | `RateLimits__AuthPerMinute` | Sign-in and registration attempts per address each minute. Default 20. |
 | `Trainer__Url` | Where the API finds the trainer. Default `http://127.0.0.1:8090/`. The trainer has no sign-in, so keep it on a private address. |
 | `AllowedHosts` | Host names the API answers to. Default is localhost only. |
+| `YNOT_SITE_URL` | Public address of the web app, used in link previews. Read when the web app is built. |
 | `YNOT_API_URL` | Where the web app finds the API. Read when the web app is built. |

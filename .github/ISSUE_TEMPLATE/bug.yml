@@ -1,0 +1,15 @@
+name: Something is broken
+description: Report a fault in the app or its documentation
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes: { label: What did you do?, description: List the steps. Leave out passwords and personal data. }
+    validations: { required: true }
+  - type: textarea
+    id: result
+    attributes: { label: What happened, and what did you expect? }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Commit or version }
